@@ -39,6 +39,10 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
   every number (bust, ass, nipples, waist, jiggle strength/speed, sweat, oil, scene speed),
   the body/looks/scene toggles and preset and scene buttons.
 - **Climax now (Alt+E)** — jumps the heat meter to the finish.
+- **Partner body studio** — the same body studio is applied to the ped you are in a scene with
+  (toggleable), so both peds bounce.
+- **Auto-cycle (Alt+A)** — cycles positions on a timer (4–60 s, default 12) and opens a fresh
+  round after a finish, hands-free.
 - **Reset (Alt+R)** — stops the scene, clears every bone override and look, restores stock
   proportions.
 
@@ -91,6 +95,7 @@ can drive the mod through exports: `bang_mod.scene.start`, `bang_mod.scene.stop`
 | Alt+T | Tease the ped you aim at |
 | Alt+N | Next position |
 | Alt+E | Climax now (jump the heat meter to the finish) |
+| Alt+A | Auto-cycle positions on / off |
 | Alt+H | Set home here |
 | Alt+Y | Take the aimed ped home and start |
 | Alt+R | Reset everything |

@@ -66,6 +66,17 @@ T.test("Alt+2 applies the bolt-on preset", function()
     T.logged("preset bolton")
 end)
 
+T.test("Alt+A toggles auto-cycle", function()
+    T.hold("ALT")
+    T.press("A")
+    T.wait(120)
+    T.logged("Auto cycle ON")
+    T.press("A")
+    T.wait(120)
+    T.logged("Auto cycle OFF")
+    T.release("ALT")
+end)
+
 T.fake("PLAYER::GET_PLAYER_TARGET_ENTITY", "b", true)
 T.fake_out_buf("PLAYER::GET_PLAYER_TARGET_ENTITY", 1, "h", 2)
 

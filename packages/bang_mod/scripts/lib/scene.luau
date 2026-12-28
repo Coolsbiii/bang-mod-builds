@@ -45,6 +45,8 @@ local state = {
     place_in = 0.0,
     talk_in = 3.0,
     finishes = 0,
+    pos_elapsed = 0.0,
+    finish_hold = 0.0,
 }
 
 local function pick(list)
@@ -113,6 +115,8 @@ function Scene.start(player, target, opts)
     state.heat = previous_heat
     state.place_in = 1.5
     state.talk_in = 2.5
+    state.pos_elapsed = 0.0
+    state.finish_hold = 0.0
     state.phase = if opts.tease then "tease" else "act"
 
     play_position(player, target, pos, fixed_idx)
@@ -141,6 +145,8 @@ function Scene.stop(player, target)
     state.target = nil
     state.heat = 0.0
     state.finishes = 0
+    state.pos_elapsed = 0.0
+    state.finish_hold = 0.0
 end
 
 -- Climax now: the heat meter jumps to the edge so the next tick runs the
@@ -198,6 +204,7 @@ function Scene.tick(player, dt, get)
         Scene.stop(player)
         return
     end
+    state.pos_elapsed = state.pos_elapsed + dt
 
     -- Keep the partner where the position puts them when the player walks
     -- off or the streamer respawns them, without fighting a working scene.
@@ -227,10 +234,26 @@ function Scene.tick(player, dt, get)
         if state.heat >= 100.0 and state.phase == "act" then
             state.phase = "finish"
             state.finishes = state.finishes + 1
+            state.finish_hold = 2.0
             Core.log("scene finish")
             say(pick(TALK_FINISH) or "Fuck. Yes.", 4200)
             Looks.apply(player, 1.0, Core.clamp(0.5 + (get("looks.oil") or 0.0), 0.0, 1.0))
             Looks.apply(target, 0.9, 0.5)
+        end
+    end
+
+    -- Auto mode: cycle positions on a timer and open the next round after a finish.
+    if get("scene.auto") then
+        local every = Core.clamp(get("scene.auto_every") or 12.0, 4.0, 60.0)
+        if state.phase == "finish" then
+            state.finish_hold = state.finish_hold - dt
+            if state.finish_hold <= 0.0 then
+                Scene.start(player, target, { position = state.pos_idx + 1 })
+                return
+            end
+        elseif state.pos_elapsed >= every then
+            Scene.next(player)
+            return
         end
     end
 

@@ -24,6 +24,7 @@ end
 
 local key_body = bind("B", { alt = true })
 local key_jiggle = bind("G", { alt = true })
+local key_auto = bind("A", { alt = true })
 local key_oil = bind("O", { alt = true })
 local key_sweat = bind("W", { alt = true })
 local key_scene = bind("F", { alt = true })
@@ -43,6 +44,7 @@ local clock = 0.0
 local looks_in = 0.0
 local looks_dirty = false
 local body_live = false
+local partner_live = nil
 local warned_pose = false
 local pending_restore = false
 
@@ -194,6 +196,12 @@ end
 Menu.on.set_hud = function(on)
     Config.set("hud.show", on)
 end
+Menu.on.set_partner_body = function(on)
+    Config.set("body.partner", on)
+end
+Menu.on.set_auto = function(on)
+    Config.set("scene.auto", on)
+end
 Menu.on.preset = function(name)
     apply_preset(name)
 end
@@ -289,6 +297,10 @@ vise.on_tick(function(dt)
         local on = Config.toggle("body.jiggle")
         toast("Jiggle " .. (if on then "ON" else "OFF"))
     end
+    if key_auto() then
+        local on = Config.toggle("scene.auto")
+        toast("Auto cycle " .. (if on then "ON" else "OFF"))
+    end
     if key_sweat() then
         local on = Config.get("looks.sweat") < 0.05
         Config.set("looks.sweat", if on then 0.80 else 0.00)
@@ -374,10 +386,23 @@ vise.on_tick(function(dt)
     -- Scene director.
     Scene.tick(player, step, get)
 
-    -- HUD snapshot (read from the render callback, never written there).
+    -- The same body studio on the partner while a scene runs.
     local info = Scene.info()
+    local partner = if body_on and Config.get("body.partner") and info.phase ~= "idle" then info.target else nil
+    if partner ~= nil and Body.available() then
+        Body.apply(partner, get, step, clock)
+        partner_live = partner
+    elseif partner_live ~= nil and partner_live ~= partner then
+        if partner_live ~= player then
+            Body.clear(partner_live)
+        end
+        partner_live = nil
+    end
+
+    -- HUD snapshot (read from the render callback, never written there).
     local hud = Menu.hud
     hud.phase = info.phase
+    hud.auto = Config.get("scene.auto")
     hud.position = info.name
     hud.heat = info.heat
     hud.body = if body_on then (if Config.get("body.fake") then "bolt-on" else "studio") else "off"
@@ -391,13 +416,18 @@ vise.on_unload(function(reason)
     if reason == "shutdown" then
         return
     end
+    local info = Scene.info()
     local player = Core.player_ped()
+    local target = info.target or Scene.last_target()
     Scene.stop(player)
     Body.clear(player)
+    if target ~= nil then
+        Body.clear(target)
+    end
+    Body.shutdown()
     if player ~= nil then
         Looks.clear(player)
     end
-    local target = Scene.last_target()
     if target ~= nil then
         Looks.clear(target)
     end

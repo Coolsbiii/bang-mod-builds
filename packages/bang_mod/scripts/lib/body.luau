@@ -7,6 +7,9 @@
 -- is probed at runtime: pose.set answers true or false, so a rig that names
 -- its chest bones differently falls back to the spine or simply drops that
 -- channel instead of throwing.
+--
+-- One state per ped (the player and a scene partner can both be overridden);
+-- the table is capped so a stream of peds cannot grow it without end.
 
 local Core = require("@/core")
 
@@ -27,14 +30,10 @@ local SPRING_C = 7.6
 local ASS_K = 90.0
 local ASS_C = 7.0
 local SPRING_MAX_M = 0.04
+local MAX_PEDS = 3
 
-local cache = { ped = nil, bones = nil, warned = false }
-local springs = {
-    bust = { o = 0.0, v = 0.0 },
-    ass = { o = 0.0, v = 0.0 },
-    prev_vz = 0.0,
-    primed = false,
-}
+local states = {}
+local state_count = 0
 
 local function pose_api()
     if vise.anim == nil then
@@ -50,6 +49,37 @@ function Body.available()
     end
     local ok, res = pcall(pose.is_available)
     return ok and res == true
+end
+
+local function drop_one()
+    for ped in pairs(states) do
+        states[ped] = nil
+        state_count = state_count - 1
+        return
+    end
+end
+
+local function get_state(ped)
+    local st = states[ped]
+    if st ~= nil then
+        return st
+    end
+    if state_count >= MAX_PEDS then
+        drop_one()
+    end
+    st = {
+        bones = nil,
+        logged = false,
+        springs = {
+            bust = { o = 0.0, v = 0.0 },
+            ass = { o = 0.0, v = 0.0 },
+            prev_vz = 0.0,
+            primed = false,
+        },
+    }
+    states[ped] = st
+    state_count = state_count + 1
+    return st
 end
 
 local function probe_list(ped, pose, names, limit)
@@ -152,19 +182,23 @@ function Body.apply(ped, get, dt, clock)
         return
     end
     local pose = pose_api()
+    local st = get_state(ped)
 
-    if cache.ped ~= ped or cache.bones == nil then
-        cache.ped = ped
-        cache.bones = probe_all(ped, pose)
-        Core.log(string.format(
-            "bones: bust=%d ass=%d nip=%d waist=%d",
-            #cache.bones.bust,
-            #cache.bones.ass,
-            #cache.bones.nip,
-            #cache.bones.waist
-        ))
+    if st.bones == nil then
+        st.bones = probe_all(ped, pose)
+        if not st.logged then
+            st.logged = true
+            Core.log(string.format(
+                "bones: bust=%d ass=%d nip=%d waist=%d",
+                #st.bones.bust,
+                #st.bones.ass,
+                #st.bones.nip,
+                #st.bones.waist
+            ))
+        end
     end
-    local bones = cache.bones
+    local bones = st.bones
+    local springs = st.springs
 
     -- Drive the springs from what the body is doing right now: vertical
     -- acceleration from the velocity delta plus a footstep-frequency bounce
@@ -213,32 +247,37 @@ function Body.apply(ped, get, dt, clock)
 
     if not publish(ped, pose, rows) then
         -- The rig changed under us (model swap or respawn): re-probe next tick.
-        cache.ped = nil
-        cache.bones = nil
-        if not cache.warned then
-            cache.warned = true
+        st.bones = nil
+        if not st.warned then
+            st.warned = true
             Core.log("pose batch refused; will re-probe bones")
         end
     end
 end
 
+-- Drops one ped's overrides (the player or a scene partner).
 function Body.clear(ped)
-    local pose = pose_api()
-    if pose ~= nil then
-        if ped ~= nil and pose.clear ~= nil then
-            pcall(pose.clear, ped)
-        end
-        if pose.clear_all ~= nil then
-            pcall(pose.clear_all)
-        end
+    if ped == nil then
+        return
     end
-    springs.bust.o = 0.0
-    springs.bust.v = 0.0
-    springs.ass.o = 0.0
-    springs.ass.v = 0.0
-    springs.primed = false
-    cache.ped = nil
-    cache.bones = nil
+    local pose = pose_api()
+    if pose ~= nil and pose.clear ~= nil then
+        pcall(pose.clear, ped)
+    end
+    if states[ped] ~= nil then
+        states[ped] = nil
+        state_count = state_count - 1
+    end
+end
+
+-- Drops every override this script published (script unload).
+function Body.shutdown()
+    local pose = pose_api()
+    if pose ~= nil and pose.clear_all ~= nil then
+        pcall(pose.clear_all)
+    end
+    states = {}
+    state_count = 0
 end
 
 return Body

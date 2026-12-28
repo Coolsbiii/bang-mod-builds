@@ -22,6 +22,7 @@ Menu.hud = {
     jiggle = false,
     sweat = 0.0,
     oil = 0.0,
+    auto = false,
 }
 
 local ui_pending = {}
@@ -77,6 +78,12 @@ if ok_bridge and MenuBridge ~= nil then
     end)
     page:add_toggle("hud", "HUD panel", "Show the Bang-Mod panel on screen.", true, function(on)
         call_hook("set_hud", on)
+    end)
+    page:add_toggle("partner_body", "Body studio on the partner too", "Apply the same body studio to a scene partner.", true, function(on)
+        call_hook("set_partner_body", on)
+    end)
+    page:add_toggle("auto_cycle", "Auto-cycle positions (Alt+A)", "Cycle positions on a timer and open a new round after a finish.", false, function(on)
+        call_hook("set_auto", on)
     end)
 
     page:add_action("p_natural", "Preset: Natural (Alt+1)", "Soft, balanced, natural bounce.", function()
@@ -146,6 +153,8 @@ function Menu.reflect(get)
     page:set_toggle("breathing", get("body.breathing"))
     page:set_toggle("talk", get("scene.dirty_talk"))
     page:set_toggle("hud", get("hud.show"))
+    page:set_toggle("partner_body", get("body.partner"))
+    page:set_toggle("auto_cycle", get("scene.auto"))
     page:set_toggle("sweat", (get("looks.sweat") or 0.0) > 0.01)
     page:set_toggle("oil", (get("looks.oil") or 0.0) > 0.01)
 end
@@ -190,6 +199,7 @@ local function draw_studio()
         slider("body.jiggle_strength", "Jiggle strength", 0.00, 3.00, getv)
         slider("body.jiggle_speed", "Jiggle speed", 0.40, 2.50, getv)
         toggle("body.breathing", "Idle breathing", getv)
+        toggle("body.partner", "Body studio on the partner too", getv)
         vise.ui.separator()
         vise.ui.text("Looks")
         slider("looks.sweat", "Sweat", 0.00, 1.00, getv)
@@ -198,6 +208,8 @@ local function draw_studio()
         vise.ui.text("Scene")
         slider("scene.speed", "Scene speed", 0.25, 3.00, getv)
         toggle("scene.dirty_talk", "Dirty talk", getv)
+        toggle("scene.auto", "Auto-cycle positions (Alt+A)", getv)
+        slider("scene.auto_every", "Auto-cycle seconds", 4.00, 60.00, getv)
         toggle("hud.show", "HUD panel", getv)
         if vise.ui.button("Natural") then
             Menu.queue_action("natural")
@@ -252,7 +264,7 @@ function Menu.draw_hud()
 
     vise.ui.draw_rect(x, y, w, h, 0.05, 0.04, 0.08, 0.82, 8.0)
     vise.ui.draw_rect(x, y, 4, h, 1.00, 0.26, 0.52, 0.96, 2.0)
-    vise.ui.draw_text(x + 14, y + 8, "BANG-MOD  " .. string.upper(hud.phase), 1.00, 0.55, 0.72, 1.0)
+    vise.ui.draw_text(x + 14, y + 8, "BANG-MOD  " .. string.upper(hud.phase) .. (if hud.auto then "  AUTO" else ""), 1.00, 0.55, 0.72, 1.0)
     vise.ui.draw_text(
         x + 14,
         y + 28,

@@ -38,5 +38,11 @@ jobs:
           persist-credentials: false
       - name: Clone VISE for the static validator
         run: git clone --depth 1 https://github.com/letilav0/VISE.git "$RUNNER_TEMP/VISE"
+      - name: Stage the package as a flat scripts folder for the validator
+        run: |
+          mkdir -p "$RUNNER_TEMP/modcheck/scripts/lib"
+          cp -r packages/bang_mod/scripts/. "$RUNNER_TEMP/modcheck/scripts/"
+          cp "$RUNNER_TEMP/VISE/scripts/lib/menu_bridge.luau" "$RUNNER_TEMP/modcheck/scripts/lib/"
+          find "$RUNNER_TEMP/modcheck/scripts" -name '*.luau' -exec sed -i 's|require("@/|require("|g' {} +
       - name: Validate Luau scripts against the 1.0.2.1 native catalog
-        run: python3 "$RUNNER_TEMP/VISE/scripts/validate-luau-scripts.py" packages/bang_mod/scripts --strict
+        run: python3 "$RUNNER_TEMP/VISE/scripts/validate-luau-scripts.py" "$RUNNER_TEMP/modcheck/scripts" --strict

@@ -15,10 +15,13 @@ local DEFAULTS = {
     ["body.jiggle_strength"] = 1.00,
     ["body.jiggle_speed"] = 1.00,
     ["body.breathing"] = true,
+    ["body.partner"] = true,
     ["looks.sweat"] = 0.00,
     ["looks.oil"] = 0.00,
     ["scene.speed"] = 1.00,
     ["scene.dirty_talk"] = true,
+    ["scene.auto"] = false,
+    ["scene.auto_every"] = 12.0,
     ["hud.show"] = true,
 }
 
