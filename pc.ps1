@@ -38,7 +38,9 @@ Add-Type -AssemblyName System.Web.Extensions
 $script:Ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
 # A 1080p JPEG screenshot is > 2 MB base64 and the default cap is 2 MB.
 $script:Ser.MaxJsonLength = 64MB
-$script:Token = ''
+# $script:Token is the -Token param (script scope is one variable space); main
+# fills it with a random token when the caller left it empty. Do not clear it
+# here: that would wipe a fixed -Token passed for local checks.
 
 # Raw Win32 mouse so clicks reach games and non-.NET windows too.
 Add-Type -TypeDefinition @"
