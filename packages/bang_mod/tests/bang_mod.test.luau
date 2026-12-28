@@ -195,7 +195,7 @@ T.test("Alt+U summons a catalog ped and starts a scene", function()
     T.logged("summon ready: Nudist")
     local spawns = T.calls("VISE::_CREATE_PED", "u64,v3,f32")
     T.equal(#spawns, 1)
-    T.near(spawns[1][1], 0x0C336006DF2628F4, 2048, "first catalog model hash")
+    T.near(spawns[1][1], 0x0C336006DF2628F4, 2048, "first catalog model hash") -- vise-validate: model-hash
     T.assert_called("VISE::_POOL_FIND_NEAREST")
     T.assert_called("ENTITY::SET_ENTITY_COORDS_NO_OFFSET")
     T.assert_called("TASK::TASK_START_SCENARIO_IN_PLACE_HASH")

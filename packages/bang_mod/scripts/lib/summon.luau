@@ -13,16 +13,16 @@ local Core = require("@/core")
 local Summon = {}
 
 Summon.MODELS = {
-    { model = "a_f_y_aa_nudist_nude_mixed_mid_00", hash = "0x0C336006DF2628F4", label = "Nudist" },
-    { model = "a_f_y_aa_nudisthippie_nude_mixed_mid_00", hash = "0x34F5B06DCD0200DC", label = "Nudist Hippie" },
-    { model = "a_f_y_aa_nudistswingersexy_nude_mixed_mid_00", hash = "0x72E5748E3C59FCC6", label = "Nudist Swinger" },
-    { model = "a_f_m_aa_nudist_nude_mixed_mid_00", hash = "0x710955AFAA454943", label = "Nudist Milf" },
-    { model = "a_f_y_aa_localbeachpop_sexy_mixed_mid_00", hash = "0xCC485E52964117DD", label = "Beach Babe" },
-    { model = "a_f_y_aa_sugarbaby_swim_mixed_high_00", hash = "0x8818463C6FCC6F56", label = "Sugar Baby" },
-    { model = "a_f_y_aa_touristglamtwerk_sexy_mixed_mid_00", hash = "0x8B01C97D337A33A0", label = "Twerk Tourist" },
-    { model = "s_f_y_aa_bikinicarwash_00", hash = "0x08B0754C4C4B1345", label = "Bikini Car Wash" },
-    { model = "s_f_y_aa_dancernine1nine_00", hash = "0xFCEB0D55B80DCC92", label = "Dancer" },
-    { model = "s_f_y_ff_starlet_00", hash = "0x654F7D384F18F08B", label = "Starlet" },
+    { model = "a_f_y_aa_nudist_nude_mixed_mid_00", hash = "0x0C336006DF2628F4", label = "Nudist" }, -- vise-validate: model-hash
+    { model = "a_f_y_aa_nudisthippie_nude_mixed_mid_00", hash = "0x34F5B06DCD0200DC", label = "Nudist Hippie" }, -- vise-validate: model-hash
+    { model = "a_f_y_aa_nudistswingersexy_nude_mixed_mid_00", hash = "0x72E5748E3C59FCC6", label = "Nudist Swinger" }, -- vise-validate: model-hash
+    { model = "a_f_m_aa_nudist_nude_mixed_mid_00", hash = "0x710955AFAA454943", label = "Nudist Milf" }, -- vise-validate: model-hash
+    { model = "a_f_y_aa_localbeachpop_sexy_mixed_mid_00", hash = "0xCC485E52964117DD", label = "Beach Babe" }, -- vise-validate: model-hash
+    { model = "a_f_y_aa_sugarbaby_swim_mixed_high_00", hash = "0x8818463C6FCC6F56", label = "Sugar Baby" }, -- vise-validate: model-hash
+    { model = "a_f_y_aa_touristglamtwerk_sexy_mixed_mid_00", hash = "0x8B01C97D337A33A0", label = "Twerk Tourist" }, -- vise-validate: model-hash
+    { model = "s_f_y_aa_bikinicarwash_00", hash = "0x08B0754C4C4B1345", label = "Bikini Car Wash" }, -- vise-validate: model-hash
+    { model = "s_f_y_aa_dancernine1nine_00", hash = "0xFCEB0D55B80DCC92", label = "Dancer" }, -- vise-validate: model-hash
+    { model = "s_f_y_ff_starlet_00", hash = "0x654F7D384F18F08B", label = "Starlet" }, -- vise-validate: model-hash
 }
 
 -- VISE builtin kind for pools: ped = 0 (vise::pools::Kind in vise_builtins.hpp).
