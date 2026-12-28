@@ -1,0 +1,406 @@
+-- Bang-Mod entry. Wires the body studio, looks, scene director, NPC picking,
+-- the menu surfaces (vise-menu page, overlay studio window, HUD) and the
+-- hotkeys. Every native call happens inside the tick handler or an unload
+-- handler, as VISE requires.
+
+local Core = require("@/core")
+local Config = require("@/config")
+local Body = require("@/body")
+local Looks = require("@/looks")
+local Scene = require("@/scene")
+local Npc = require("@/npc")
+local Menu = require("@/menu")
+
+local ok_bridge, MenuBridge = pcall(require, "menu_bridge")
+
+local function bind(key, opts)
+    if ok_bridge and MenuBridge ~= nil then
+        return MenuBridge.bind_key(key, opts)
+    end
+    return function()
+        return vise.input.just_pressed(key)
+    end
+end
+
+local key_body = bind("B", { alt = true })
+local key_jiggle = bind("G", { alt = true })
+local key_oil = bind("O", { alt = true })
+local key_sweat = bind("W", { alt = true })
+local key_scene = bind("F", { alt = true })
+local key_tease = bind("T", { alt = true })
+local key_next = bind("N", { alt = true })
+local key_climax = bind("E", { alt = true })
+local key_home = bind("H", { alt = true })
+local key_take = bind("Y", { alt = true })
+local key_reset = bind("R", { alt = true })
+local key_p1 = bind("1", { alt = true })
+local key_p2 = bind("2", { alt = true })
+local key_p3 = bind("3", { alt = true })
+local key_p4 = bind("4", { alt = true })
+local key_p5 = bind("5", { alt = true })
+
+local clock = 0.0
+local looks_in = 0.0
+local looks_dirty = false
+local body_live = false
+local warned_pose = false
+local pending_restore = false
+
+local function get(key)
+    return Config.get(key)
+end
+
+local function toast(text)
+    if vise.subtitle ~= nil and vise.subtitle.show ~= nil then
+        pcall(vise.subtitle.show, text, 2800)
+    end
+end
+
+local function apply_preset(name)
+    if not Config.apply_preset(name) then
+        return false
+    end
+    Core.log("preset " .. name)
+    toast("Preset: " .. name)
+    return true
+end
+
+local function do_scene_toggle(player)
+    if Scene.info().phase ~= "idle" then
+        Scene.stop(player)
+        toast("Scene ended.")
+        return
+    end
+    local target = Npc.aimed(player) or Scene.last_target()
+    if target == nil then
+        toast("Aim at Jason, Lucia or anyone, then press Alt+F.")
+        return
+    end
+    if not Scene.start(player, target, nil) then
+        toast("No one to play with.")
+    end
+end
+
+local function do_tease(player)
+    local target = Npc.aimed(player)
+    if target == nil then
+        toast("Aim at someone first.")
+        return
+    end
+    Scene.start(player, target, { tease = true })
+end
+
+local function do_set_home(player)
+    if Npc.set_home(player) then
+        toast("Home saved.")
+    else
+        toast("Could not read your position.")
+    end
+end
+
+local function do_take_home(player)
+    local target = Npc.aimed(player) or Scene.last_target()
+    if target == nil then
+        toast("Aim at the one you're taking home.")
+        return
+    end
+    if Npc.home() == nil then
+        toast("No home set. Stand there and press Alt+H.")
+        return
+    end
+    if not Npc.take_home(player, target) then
+        toast("Could not get home.")
+        return
+    end
+    Scene.start(player, target, nil)
+    toast("Home. Now behave.")
+end
+
+local function clear_looks(player)
+    if player ~= nil then
+        Looks.clear(player)
+    end
+    local target = Scene.last_target()
+    if target ~= nil then
+        Looks.clear(target)
+    end
+end
+
+local function reset_all(player)
+    Scene.stop(player)
+    Body.clear(player)
+    clear_looks(player)
+    Config.reset_body()
+    Config.set("looks.sweat", 0.00)
+    Config.set("looks.oil", 0.00)
+    toast("Bang-Mod reset.")
+end
+
+-- Button presses queued from the overlay studio window, by name.
+local actions = {
+    natural = function()
+        apply_preset("natural")
+    end,
+    bolton = function()
+        apply_preset("bolton")
+    end,
+    bubble = function()
+        apply_preset("bubble")
+    end,
+    petite = function()
+        apply_preset("petite")
+    end,
+    pornstar = function()
+        apply_preset("pornstar")
+    end,
+    scene = function(player)
+        do_scene_toggle(player)
+    end,
+    next = function(player)
+        if Scene.info().phase ~= "idle" then
+            Scene.next(player)
+        end
+    end,
+    climax = function()
+        Scene.climax()
+    end,
+    reset = function(player)
+        reset_all(player)
+    end,
+}
+
+-- vise-menu page hooks. The bridge calls these from Menu.poll() on a tick.
+Menu.on.set_body = function(on)
+    Config.set("body.enabled", on)
+end
+Menu.on.set_fake = function(on)
+    Config.set("body.fake", on)
+end
+Menu.on.set_jiggle = function(on)
+    Config.set("body.jiggle", on)
+end
+Menu.on.set_breathing = function(on)
+    Config.set("body.breathing", on)
+end
+Menu.on.set_sweat = function(on)
+    Config.set("looks.sweat", if on then 0.80 else 0.00)
+end
+Menu.on.set_oil = function(on)
+    Config.set("looks.oil", if on then 0.85 else 0.00)
+end
+Menu.on.set_talk = function(on)
+    Config.set("scene.dirty_talk", on)
+end
+Menu.on.set_hud = function(on)
+    Config.set("hud.show", on)
+end
+Menu.on.preset = function(name)
+    apply_preset(name)
+end
+Menu.on.body_reset = function()
+    Config.reset_body()
+end
+Menu.on.scene_toggle = function()
+    do_scene_toggle(Core.player_ped())
+end
+Menu.on.tease = function()
+    do_tease(Core.player_ped())
+end
+Menu.on.next_pos = function()
+    Scene.next(Core.player_ped())
+end
+Menu.on.climax = function()
+    Scene.climax()
+end
+Menu.on.set_home = function()
+    do_set_home(Core.player_ped())
+end
+Menu.on.take_home = function()
+    do_take_home(Core.player_ped())
+end
+Menu.on.reset_all = function()
+    reset_all(Core.player_ped())
+end
+
+Menu.get = get
+
+vise.events.on("vise.mods.restore_all", function()
+    pending_restore = true
+end)
+
+-- Other scripts can drive the mod through these exports.
+if vise.exports ~= nil and vise.exports.provide ~= nil then
+    pcall(vise.exports.provide, "bang_mod.scene.start", function(target)
+        local player = Core.player_ped()
+        return Scene.start(player, target, nil)
+    end)
+    pcall(vise.exports.provide, "bang_mod.scene.stop", function()
+        Scene.stop(Core.player_ped())
+        return true
+    end)
+    pcall(vise.exports.provide, "bang_mod.preset", function(name)
+        return apply_preset(tostring(name))
+    end)
+    pcall(vise.exports.provide, "bang_mod.heat", function()
+        return Scene.info().heat
+    end)
+end
+
+Config.load()
+
+vise.on_tick(function(dt)
+    if not Core.natives() then
+        return
+    end
+    local step = Core.safe_dt(dt)
+    clock = clock + step
+
+    Menu.poll(step)
+    Menu.reflect(get)
+
+    local player = Core.player_ped()
+    if player == nil then
+        return
+    end
+
+    -- Slider values and button presses from the overlay studio window.
+    local pending_values, pending_actions = Menu.drain_ui()
+    for key, value in pairs(pending_values) do
+        Config.set(key, value)
+    end
+    for name in pairs(pending_actions) do
+        local fn = actions[name]
+        if fn ~= nil then
+            pcall(fn, player)
+        end
+    end
+
+    if pending_restore then
+        pending_restore = false
+        reset_all(player)
+    end
+
+    -- Hotkeys
+    if key_body() then
+        local on = Config.toggle("body.enabled")
+        toast("Body studio " .. (if on then "ON" else "OFF"))
+    end
+    if key_jiggle() then
+        local on = Config.toggle("body.jiggle")
+        toast("Jiggle " .. (if on then "ON" else "OFF"))
+    end
+    if key_sweat() then
+        local on = Config.get("looks.sweat") < 0.05
+        Config.set("looks.sweat", if on then 0.80 else 0.00)
+        toast("Sweat " .. (if on then "ON" else "OFF"))
+    end
+    if key_oil() then
+        local on = Config.get("looks.oil") < 0.05
+        Config.set("looks.oil", if on then 0.85 else 0.00)
+        toast("Oil " .. (if on then "ON" else "OFF"))
+    end
+    if key_p1() then
+        apply_preset("natural")
+    end
+    if key_p2() then
+        apply_preset("bolton")
+    end
+    if key_p3() then
+        apply_preset("pornstar")
+    end
+    if key_p4() then
+        apply_preset("bubble")
+    end
+    if key_p5() then
+        apply_preset("petite")
+    end
+    if key_scene() then
+        do_scene_toggle(player)
+    end
+    if key_tease() then
+        do_tease(player)
+    end
+    if key_next() then
+        if Scene.info().phase == "idle" then
+            toast("No scene running.")
+        else
+            Scene.next(player)
+        end
+    end
+    if key_climax() then
+        Scene.climax()
+    end
+    if key_home() then
+        do_set_home(player)
+    end
+    if key_take() then
+        do_take_home(player)
+    end
+    if key_reset() then
+        reset_all(player)
+    end
+
+    -- Body studio on the player ped.
+    local body_on = Config.get("body.enabled")
+    if body_on then
+        if Body.available() then
+            Body.apply(player, get, step, clock)
+        elseif not warned_pose then
+            warned_pose = true
+            Core.log("vise.anim.pose unavailable; body studio idle (update VISE)")
+        end
+        body_live = true
+    elseif body_live then
+        Body.clear(player)
+        body_live = false
+    end
+
+    -- Looks: re-applied twice a second because the game decays sweat and
+    -- wetness on its own; cleared once when both sliders hit zero.
+    looks_in = looks_in - step
+    if looks_in <= 0.0 then
+        looks_in = 0.5
+        local sweat = Config.get("looks.sweat")
+        local oil = Config.get("looks.oil")
+        if sweat > 0.005 or oil > 0.005 then
+            Looks.apply(player, sweat, oil)
+            looks_dirty = true
+        elseif looks_dirty then
+            clear_looks(player)
+            looks_dirty = false
+        end
+    end
+
+    -- Scene director.
+    Scene.tick(player, step, get)
+
+    -- HUD snapshot (read from the render callback, never written there).
+    local info = Scene.info()
+    local hud = Menu.hud
+    hud.phase = info.phase
+    hud.position = info.name
+    hud.heat = info.heat
+    hud.body = if body_on then (if Config.get("body.fake") then "bolt-on" else "studio") else "off"
+    hud.jiggle = Config.get("body.jiggle")
+    hud.sweat = Config.get("looks.sweat")
+    hud.oil = Config.get("looks.oil")
+    hud.show = Config.get("hud.show")
+end)
+
+vise.on_unload(function(reason)
+    if reason == "shutdown" then
+        return
+    end
+    local player = Core.player_ped()
+    Scene.stop(player)
+    Body.clear(player)
+    if player ~= nil then
+        Looks.clear(player)
+    end
+    local target = Scene.last_target()
+    if target ~= nil then
+        Looks.clear(target)
+    end
+end)
+
+Core.log("Bang-Mod loaded. Alt+B body, Alt+G jiggle, Alt+O oil, Alt+W sweat, Alt+F scene, Alt+T tease, Alt+N next, Alt+E climax, Alt+H home, Alt+Y take home, Alt+R reset.")

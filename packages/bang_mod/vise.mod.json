@@ -1,0 +1,8 @@
+{
+  "schema": "vise.mod.v1",
+  "id": "bang_mod",
+  "name": "Bang-Mod",
+  "version": "1.1.0",
+  "entry": "scripts/main.luau",
+  "load_order": 0
+}
