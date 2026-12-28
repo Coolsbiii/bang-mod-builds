@@ -44,6 +44,11 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
   (toggleable), so both peds bounce.
 - **Auto-cycle (Alt+A)** — cycles positions on a timer (4–60 s, default 12) and opens a fresh
   round after a finish, hands-free.
+- **Summon (Alt+U)** — calls over the next model from the game's own 1.0.2.1 ped catalog
+  through VISE's tracked spawn: Nudist, Nudist Hippie, Nudist Swinger, Nudist Milf, Beach Babe,
+  Sugar Baby, Twerk Tourist, Bikini Car Wash, Dancer, Starlet (exact catalog names and model
+  hashes). They spawn in front of you and a scene starts the moment they arrive. The last one
+  is dismissed with the rest on reset / unload.
 - **Reset (Alt+R)** — stops the scene, clears every bone override and look, restores stock
   proportions.
 
@@ -60,6 +65,11 @@ can drive the mod through exports: `bang_mod.scene.start`, `bang_mod.scene.stop`
   menu page. Hotkeys, HUD and everything else work without it.
 
 ## Install
+
+**Windows, one download:** grab `Bang-Mod.zip` from the public CI mirror and extract it into your
+Vodka Continued folder so that `packages\bang_mod` lands beside `vodka-continued.exe`:
+
+<https://github.com/Coolsbiii/bang-mod-builds/releases/latest/download/Bang-Mod.zip>
 
 1. Close the game and the launcher.
 2. Copy the `packages/bang_mod` folder into your runner folder's `packages` directory, next to
@@ -94,6 +104,7 @@ can drive the mod through exports: `bang_mod.scene.start`, `bang_mod.scene.stop`
 | Alt+W | Sweaty on / off |
 | Alt+F | Start / stop a scene with the ped you aim at (or your last partner) |
 | Alt+T | Tease the ped you aim at (Alt+D: solo twerk dance) |
+| Alt+U | Summon someone (next catalog model) and start a scene |
 | Alt+N | Next position |
 | Alt+E | Climax now (jump the heat meter to the finish) |
 | Alt+A | Auto-cycle positions on / off |
@@ -159,8 +170,31 @@ against the 1.0.2.1 native catalog (the package is staged as a flat scripts fold
   verified stock scenario poses. If `vise.anim.pose` is missing in your VISE build, the body
   studio idles with a `bang_mod:` log line — update VISE from the link above.
 
+## First-run checklist (on your PC)
+
+1. Close the game and the launcher. Install VISE if you have not (the launcher can fetch it, or
+   use <https://github.com/letilav0/VISE/releases>).
+2. Extract `Bang-Mod.zip` into the runner folder (the one holding `vodka-continued.exe`). Check
+   that `packages\bang_mod\vise.mod.json` is there.
+3. Start `vodka-continued-launcher.exe` → **Mods** → Bang-Mod is switched on → **Play**.
+4. In the VISE log look for `bang_mod: Bang-Mod loaded.` and the body-studio probe line
+   `bang_mod: bones: bust=.. ass=.. nip=.. waist=..` (or `vise.anim.pose unavailable`).
+5. Stand in the open and press **Alt+U** — a catalog model spawns in front of you, a scene
+   starts, subtitles talk and the HUD shows the heat bar.
+6. **Alt+N** next position, **Alt+E** climax, **Alt+O** oil, **Alt+W** sweat, **Alt+1/2/3**
+   presets, **Alt+G** jiggle, **Alt+R** reset.
+7. Aim at someone (mouse aim) and press **Alt+F** (scene) or **Alt+T** (tease); **Alt+H** sets
+   home, **Alt+Y** takes them there.
+8. Open **F4 → Extensions & Custom Menus → Bang-Mod** for the toggles, or the VISE overlay menu
+   for the **Bang-Mod Studio** slider window.
+9. If a body/pose feature does nothing, the log line tells you why: `bones: bust=0` means the
+   rig had none of the candidate names and it fell back; `vise.anim.pose unavailable` means the
+   VISE build is older than the anim pose service.
+
 ## Changelog
 
+- **1.6.0** — Summon (Alt+U) through VISE's tracked spawn with 10 catalog models (nudist,
+  beach, dancer...).
 - **1.5.0** — a running scene raises sweat with the heat meter on both peds.
 - **1.4.0** — Lap Dance and Reverse Cowgirl positions; 11 positions total.
 - **1.3.0** — solo dance (Alt+D); tests cover storage persistence.

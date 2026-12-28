@@ -46,3 +46,28 @@ jobs:
           find "$RUNNER_TEMP/modcheck/scripts" -name '*.luau' -exec sed -i 's|require("@/|require("|g' {} +
       - name: Validate Luau scripts against the 1.0.2.1 native catalog
         run: python3 "$RUNNER_TEMP/VISE/scripts/validate-luau-scripts.py" "$RUNNER_TEMP/modcheck/scripts" --strict
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [mod-tests, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package Bang-Mod.zip
+        run: |
+          mkdir -p dist/packages
+          cp -r packages/bang_mod dist/packages/
+          cp install.ps1 dist/
+          cd dist
+          zip -r ../Bang-Mod.zip packages install.ps1
+      - name: Publish to the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Bang-Mod latest" --notes "Latest Bang-Mod package for Vodka Continued. Download Bang-Mod.zip, extract it into your Vodka Continued runner folder (so packages/bang_mod sits beside vodka-continued.exe), then switch it on under Mods."
+          gh release upload latest Bang-Mod.zip --clobber

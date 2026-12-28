@@ -113,6 +113,9 @@ if ok_bridge and MenuBridge ~= nil then
     page:add_action("dance", "Solo dance (Alt+D)", "Play the twerk tease on the player ped alone.", function()
         call_hook("dance")
     end)
+    page:add_action("summon", "Summon someone (Alt+U)", "Call over the next catalog model (nudist, beach, dancer...) and start a scene.", function()
+        call_hook("summon")
+    end)
     page:add_action("next_pos", "Next position (Alt+N)", "Cycle to the next position.", function()
         call_hook("next_pos")
     end)
@@ -235,6 +238,13 @@ local function draw_studio()
         vise.ui.same_line()
         if vise.ui.button("Climax") then
             Menu.queue_action("climax")
+        end
+        if vise.ui.button("Summon someone (Alt+U)") then
+            Menu.queue_action("summon")
+        end
+        vise.ui.same_line()
+        if vise.ui.button("Reset (Alt+R)") then
+            Menu.queue_action("reset")
         end
     end, { x = 880, y = 140, w = 380, h = 460, bg = { 0.06, 0.04, 0.09, 0.94 } })
 end

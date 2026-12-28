@@ -10,6 +10,7 @@ local Looks = require("@/looks")
 local Anim = require("@/anim")
 local Scene = require("@/scene")
 local Npc = require("@/npc")
+local Summon = require("@/summon")
 local Menu = require("@/menu")
 
 local ok_bridge, MenuBridge = pcall(require, "menu_bridge")
@@ -31,6 +32,7 @@ local key_sweat = bind("W", { alt = true })
 local key_scene = bind("F", { alt = true })
 local key_tease = bind("T", { alt = true })
 local key_dance = bind("D", { alt = true })
+local key_summon = bind("U", { alt = true })
 local key_next = bind("N", { alt = true })
 local key_climax = bind("E", { alt = true })
 local key_home = bind("H", { alt = true })
@@ -105,6 +107,21 @@ local function do_dance(player)
     end
 end
 
+local function do_summon(player)
+    if Summon.pending() then
+        toast("Someone is already on the way.")
+        return
+    end
+    local ok, label = Summon.summon(player)
+    if ok then
+        Core.log("summon: " .. tostring(label))
+        toast("On the way: " .. tostring(label))
+    else
+        Core.log("summon failed: " .. tostring(label))
+        toast("Could not call anyone over.")
+    end
+end
+
 local function do_set_home(player)
     if Npc.set_home(player) then
         toast("Home saved.")
@@ -143,6 +160,7 @@ end
 
 local function reset_all(player)
     Scene.stop(player)
+    Summon.clear()
     Body.clear(player)
     clear_looks(player)
     Config.reset_body()
@@ -178,6 +196,9 @@ local actions = {
     end,
     climax = function()
         Scene.climax()
+    end,
+    summon = function(player)
+        do_summon(player)
     end,
     reset = function(player)
         reset_all(player)
@@ -229,6 +250,9 @@ Menu.on.tease = function()
 end
 Menu.on.dance = function()
     do_dance(Core.player_ped())
+end
+Menu.on.summon = function()
+    do_summon(Core.player_ped())
 end
 Menu.on.next_pos = function()
     Scene.next(Core.player_ped())
@@ -351,6 +375,9 @@ vise.on_tick(function(dt)
     if key_dance() then
         do_dance(player)
     end
+    if key_summon() then
+        do_summon(player)
+    end
     if key_next() then
         if Scene.info().phase == "idle" then
             toast("No scene running.")
@@ -388,6 +415,18 @@ vise.on_tick(function(dt)
 
     -- Scene director first: its heat feeds the sweat look below.
     Scene.tick(player, step, get)
+
+    -- A ped called over with Alt+U arrives on a later tick and starts a scene.
+    local arrived, arrived_label = Summon.tick(step)
+    if arrived ~= nil then
+        Core.log("summon ready: " .. tostring(arrived_label))
+        if not Scene.start(player, arrived, nil) then
+            toast("They arrived but nobody can play.")
+        else
+            toast(tostring(arrived_label) .. " is here.")
+        end
+    end
+
     local info = Scene.info()
     local scene_on = info.phase ~= "idle"
     local heat = info.heat / 100.0
@@ -448,6 +487,7 @@ vise.on_unload(function(reason)
     local player = Core.player_ped()
     local target = info.target or Scene.last_target()
     Scene.stop(player)
+    Summon.clear()
     Body.clear(player)
     if target ~= nil then
         Body.clear(target)
