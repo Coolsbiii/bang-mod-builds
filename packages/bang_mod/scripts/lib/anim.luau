@@ -22,6 +22,7 @@ local STAND_CROSSED = 0x240964F6 -- arms crossed, watching
 local function paired(source, heat, opts)
     opts = opts or {}
     return {
+        id = opts.id or source,
         source = source,
         heat = heat,
         player = { scenario = opts.player_scenario or STAND, actor = opts.player_actor or 0 },
