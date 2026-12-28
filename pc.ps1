@@ -504,9 +504,11 @@ function Read-TunnelUrl([string]$path, [string]$pattern, $proc, [int]$waitSec) {
 function Start-SshTunnel([int]$localPort, [int]$waitSec) {
   $ssh = Get-Command ssh.exe -ErrorAction SilentlyContinue
   if (-not $ssh) { return $null }
+  $known = Join-Path $env:TEMP 'pc-link-knownhosts'
+  $common = @('-o','StrictHostKeyChecking=no','-o',"UserKnownHostsFile=$known",'-o','ConnectTimeout=10','-o','ServerAliveInterval=30')
   $attempts = @(
-    @{ Name = 'pinggy'; Args = @('-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile=NUL','-p','443','-R0:127.0.0.1:' + $localPort,'a.pinggy.io') },
-    @{ Name = 'localhost.run'; Args = @('-o','StrictHostKeyChecking=no','-o','UserKnownHostsFile=NUL','-R','80:127.0.0.1:' + $localPort,'nokey@localhost.run') }
+    @{ Name = 'pinggy'; Args = $common + @('-p','443','-R0:127.0.0.1:' + $localPort,'a.pinggy.io') },
+    @{ Name = 'localhost.run'; Args = $common + @('-R','80:127.0.0.1:' + $localPort,'nokey@localhost.run') }
   )
   $i = 0
   foreach ($a in $attempts) {
@@ -587,7 +589,7 @@ if ($NoTunnel) {
 if (-not $url) {
   $listener.Stop()
   Write-Host 'No tunnel came up (ssh and cloudflared both failed).'
-  exit 1
+  return
 }
 
 $mcpUrl = "$url/mcp/$($script:Token)"
