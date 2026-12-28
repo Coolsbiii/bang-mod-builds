@@ -44,4 +44,18 @@ if (Test-Path -LiteralPath $dest) {
 Copy-Item -LiteralPath $source -Destination $dest -Recurse -Force
 
 Write-Host "Bang-Mod installed to $dest"
+
+$animSource = Join-Path $PSScriptRoot 'anim'
+if (Test-Path -LiteralPath $animSource) {
+    $animDest = Join-Path $Runner 'mods\stream\addon'
+    New-Item -ItemType Directory -Path $animDest -Force | Out-Null
+    $clips = Get-ChildItem -LiteralPath $animSource -Filter '*.zcd' -File
+    foreach ($clip in $clips) {
+        Copy-Item -LiteralPath $clip.FullName -Destination (Join-Path $animDest $clip.Name) -Force
+    }
+    Write-Host "Clip dictionaries installed to $animDest ($($clips.Count) files)"
+} else {
+    Write-Host "No anim folder beside install.ps1 - clip dictionaries were not copied."
+}
+
 Write-Host "Start vodka-continued-launcher.exe, open Mods, and make sure the Bang-Mod package is switched on."

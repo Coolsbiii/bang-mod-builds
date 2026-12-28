@@ -72,6 +72,12 @@ local function place_pair(player, target, pos)
     if not ok_h then
         ph = 0.0
     end
+    if pos.source ~= nil then
+        -- Clip positions: both peds stand on one shared origin and heading; the
+        -- clip's own root keys place the lead and the partner around it.
+        Core.teleport(target, px, py, pz, ph)
+        return true, ph, ph
+    end
     local tx, ty = Core.offset_in_front(px, py, ph, pos.spacing or 0.5, pos.lateral or 0.0)
     local tz = pz + (pos.spacing_z or 0.0)
     local th = ph + math.pi
@@ -82,10 +88,11 @@ end
 local function play_position(player, target, pos, idx)
     local placed, ph, th = place_pair(player, target, pos)
     local rate = 1.0
-    local a = Anim.play_side(player, pos.player, ph, rate)
-    local b = Anim.play_side(target, pos.partner, th, rate)
+    local a = Anim.play_side(player, pos.player, ph, rate, pos.source)
+    local b = Anim.play_side(target, pos.partner, th, rate, pos.source)
+    Core.log(string.format("position %s: %s / %s", tostring(pos.id), a, b))
     if not placed or (a == "none" and b == "none") then
-        Core.log(string.format("position %s: %s / %s", tostring(pos.id), a, b))
+        Core.log(string.format("position %s: nobody moved (%s/%s)", tostring(pos.id), a, b))
     end
 end
 
@@ -218,11 +225,26 @@ function Scene.tick(player, dt, get)
             if not ok_h then
                 ph = 0.0
             end
-            local want_x, want_y = Core.offset_in_front(px, py, ph, pos.spacing or 0.5, pos.lateral or 0.0)
-            local d = Core.distance(tx, ty, tz, want_x, want_y, pz)
-            if d > 1.6 then
-                Core.teleport(target, want_x, want_y, pz + (pos.spacing_z or 0.0), ph + math.pi)
-                Anim.play_side(target, pos.partner, ph + math.pi, 1.0)
+            if pos.source ~= nil then
+                -- Clip positions share the player's origin and heading.
+                local d = Core.distance(tx, ty, tz, px, py, pz)
+                if d > 0.6 then
+                    Core.teleport(target, px, py, pz, ph)
+                    Anim.play_side(target, pos.partner, ph, 1.0, pos.source)
+                end
+                if not Anim.is_side_playing(player, pos.player, pos.source) then
+                    Anim.play_side(player, pos.player, ph, 1.0, pos.source)
+                end
+                if not Anim.is_side_playing(target, pos.partner, pos.source) then
+                    Anim.play_side(target, pos.partner, ph, 1.0, pos.source)
+                end
+            else
+                local want_x, want_y = Core.offset_in_front(px, py, ph, pos.spacing or 0.5, pos.lateral or 0.0)
+                local d = Core.distance(tx, ty, tz, want_x, want_y, pz)
+                if d > 1.6 then
+                    Core.teleport(target, want_x, want_y, pz + (pos.spacing_z or 0.0), ph + math.pi)
+                    Anim.play_side(target, pos.partner, ph + math.pi, 1.0)
+                end
             end
         end
     end

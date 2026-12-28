@@ -60,11 +60,12 @@ jobs:
           persist-credentials: false
       - name: Package Bang-Mod.zip
         run: |
-          mkdir -p dist/packages
+          mkdir -p dist/packages dist/anim
           cp -r packages/bang_mod dist/packages/
+          if [ -d anim ]; then cp anim/*.zcd dist/anim/ 2>/dev/null || true; fi
           cp install.ps1 dist/
           cd dist
-          zip -r ../Bang-Mod.zip packages install.ps1
+          zip -r ../Bang-Mod.zip packages anim install.ps1
       - name: Publish to the latest release
         env:
           GH_TOKEN: ${{ github.token }}

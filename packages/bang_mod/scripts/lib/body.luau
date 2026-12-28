@@ -1,12 +1,16 @@
--- Bang-Mod body studio: per-bone scale/rotation overrides for proportions
--- plus a spring-driven jiggle model.
+-- Bang-Mod body studio: per-bone scale overrides for proportions plus a
+-- spring-driven jiggle model.
 --
 -- Nothing here edits a game file. Overrides go through VISE's anim pose
--- service (vise.anim.pose, the verified 1.0.2.1 AnimPose FK pass), which is
--- the same channel set the built-in VISE::_PED_BONE_* natives use. A bone name
--- is probed at runtime: pose.set answers true or false, so a rig that names
--- its chest bones differently falls back to the spine or simply drops that
--- channel instead of throwing.
+-- service (vise.anim.pose, the verified 1.0.2.1 AnimPose FK pass), which
+-- writes the frame channels the skeleton pass reads before it evaluates.
+--
+-- The skeleton pass multiplies a parent's model transform into every child,
+-- so a scale on a spine or pelvis bone would scale the whole limb chain under
+-- it (a scaled pelvis throws the legs sideways). Only leaf jiggle bones are
+-- scaled here: the game's own bust and butt bones (SEC_L/R_Full_Breast,
+-- BM_L/R_Breast, MH_L/R_Butt, BM_L/R_Butt, BM_pelvisRear). The names are
+-- probed at runtime, so a rig without them simply keeps its natural shape.
 --
 -- One state per ped (the player and a scene partner can both be overridden);
 -- the table is capped so a stream of peds cannot grow it without end.
@@ -15,13 +19,19 @@ local Core = require("@/core")
 
 local Body = {}
 
--- Candidate skeleton bones. The first names present on the loaded ped win.
-local BREAST_BONES = { "skel_l_breast", "skel_r_breast", "breast_l", "breast_r", "skel_l_chest", "skel_r_chest" }
-local BUST_FALLBACK = { "skel_spine3" }
-local ASS_BONES = { "skel_l_glute", "skel_r_glute", "glute_l", "glute_r", "skel_butt_l", "skel_butt_r" }
-local ASS_FALLBACK = { "skel_pelvis" }
-local NIPPLE_BONES = { "skel_l_nipple", "skel_r_nipple", "nipple_l", "nipple_r" }
-local WAIST_BONES = { "skel_spine1", "skel_spine2" }
+-- Dedicated leaf jiggle bones of the 1.0.2.1 ped skeleton.
+local BUST_BONES = { "SEC_L_Full_Breast", "SEC_R_Full_Breast" }
+local BUST_FILL = { "BM_L_Breast", "BM_R_Breast" }
+local ASS_BONES = { "MH_L_Butt", "MH_R_Butt" }
+local ASS_FILL = { "BM_L_Butt", "BM_R_Butt", "BM_pelvisRear" }
+-- A rotation-only breathing breath goes on the upper spine; scaling a spine
+-- would scale every child bone (head, arms), so no scale is written there.
+local BREATH_BONES = { "SKEL_Spine3" }
+-- Waist uses a very small spine scale; 0.2 of the slider travel keeps the
+-- inherited upper-body scale under ten percent.
+local WAIST_BONES = { "SKEL_Spine1" }
+local WAIST_GAIN = 0.2
+local FILL_GAIN = 0.7
 
 -- Spring tuning. k in rad^2/s^2 (110 -> about 1.7 Hz), c the damping;
 -- both are scaled by jiggle_speed in apply().
@@ -98,16 +108,12 @@ end
 
 local function probe_all(ped, pose)
     local bones = {}
-    bones.bust = probe_list(ped, pose, BREAST_BONES, 2)
-    if #bones.bust == 0 then
-        bones.bust = probe_list(ped, pose, BUST_FALLBACK, 1)
-    end
+    bones.bust = probe_list(ped, pose, BUST_BONES, 2)
+    bones.bust_fill = probe_list(ped, pose, BUST_FILL, 2)
     bones.ass = probe_list(ped, pose, ASS_BONES, 2)
-    if #bones.ass == 0 then
-        bones.ass = probe_list(ped, pose, ASS_FALLBACK, 1)
-    end
-    bones.nip = probe_list(ped, pose, NIPPLE_BONES, 2)
-    bones.waist = probe_list(ped, pose, WAIST_BONES, 2)
+    bones.ass_fill = probe_list(ped, pose, ASS_FILL, 3)
+    bones.breath = probe_list(ped, pose, BREATH_BONES, 1)
+    bones.waist = probe_list(ped, pose, WAIST_BONES, 1)
     return bones
 end
 
@@ -118,7 +124,7 @@ local function step_spring(spring, dt, drive, k, c)
 end
 
 local function add_scale(rows, list, factor)
-    if factor == nil then
+    if factor == nil or math.abs(factor - 1.0) < 0.0005 then
         return
     end
     for _, bone in ipairs(list) do
@@ -189,16 +195,22 @@ function Body.apply(ped, get, dt, clock)
         if not st.logged then
             st.logged = true
             Core.log(string.format(
-                "bones: bust=%d ass=%d nip=%d waist=%d",
+                "bones: bust=%d/%d ass=%d/%d breath=%d waist=%d",
                 #st.bones.bust,
+                #st.bones.bust_fill,
                 #st.bones.ass,
-                #st.bones.nip,
+                #st.bones.ass_fill,
+                #st.bones.breath,
                 #st.bones.waist
             ))
         end
     end
     local bones = st.bones
     local springs = st.springs
+
+    if #bones.bust == 0 and #bones.bust_fill == 0 and #bones.ass == 0 and #bones.ass_fill == 0 then
+        return
+    end
 
     -- Drive the springs from what the body is doing right now: vertical
     -- acceleration from the velocity delta plus a footstep-frequency bounce
@@ -239,11 +251,12 @@ function Body.apply(ped, get, dt, clock)
     local ass_scale = (get("body.ass") or 1.0) * (1.0 + springs.ass.o * 0.45)
 
     add_scale(rows, bones.bust, bust_scale)
-    add_rot(rows, bones.bust, springs.bust.o * 110.0 + breath)
+    add_scale(rows, bones.bust_fill, 1.0 + (bust_scale - 1.0) * FILL_GAIN)
     add_scale(rows, bones.ass, ass_scale)
-    add_rot(rows, bones.ass, -springs.ass.o * 90.0)
-    add_scale(rows, bones.nip, get("body.nipples") or 1.0)
-    add_scale(rows, bones.waist, get("body.waist") or 1.0)
+    add_scale(rows, bones.ass_fill, 1.0 + (ass_scale - 1.0) * FILL_GAIN)
+    local waist = get("body.waist") or 1.0
+    add_scale(rows, bones.waist, 1.0 + (waist - 1.0) * WAIST_GAIN)
+    add_rot(rows, bones.breath, breath)
 
     if not publish(ped, pose, rows) then
         -- The rig changed under us (model swap or respawn): re-probe next tick.

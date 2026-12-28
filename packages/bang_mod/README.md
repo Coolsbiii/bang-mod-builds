@@ -9,25 +9,31 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
 
 ## What it does
 
-- **Body Studio (Alt+B)** — scale and rotation overrides on the player ped's skeleton through
+- **Body Studio (Alt+B)** — scale overrides on the player ped's skeleton through
   `vise.anim.pose` (the verified 1.0.2.1 AnimPose pass):
-  - bust size, fake / bolt-on mode, ass size, nipples, waist;
+  - bust size, fake / bolt-on mode, ass size, waist; the game's own leaf jiggle bones are
+    probed at runtime (`SEC_L/R_Full_Breast`, `BM_L/R_Breast`, `MH_L/R_Butt`, `BM_L/R_Butt`,
+    `BM_pelvisRear`) so only the bust and butt actually scale — spine and pelvis are left
+    alone, which keeps the legs and head their normal shape;
   - **jiggle physics**: a real spring (stiffness + damping) driven by the ped's vertical
-    acceleration and ground speed, applied as an oscillation on the chest and ass bones, with
-    idle breathing on top;
+    acceleration and ground speed, applied as a scale pulse on the bust and butt bones, with
+    idle breathing as a small upper-spine tilt on top;
   - presets: **Natural** (Alt+1), **Bolt-On** (Alt+2), **Pornstar** (Alt+3), Bubble, Petite.
-  - Bones are probed at runtime (breast/chest/glute/nipple/spine names). Whatever the rig has is
-    used; a missing channel falls back to the spine or drops out instead of breaking.
+  - A rig without the leaf bones keeps its natural shape instead of scaling the spine.
 - **Looks** — **sweaty** (Alt+W) and **oiled up** (Alt+O) through the game's ped sweat and
   wetness natives, re-applied twice a second so the game's own decay doesn't strip it.
 - **Hot scenes (Alt+F)** — with the ped you aim at (Jason, Lucia, or anyone) or the last partner
   you used:
-  - the partner is placed in front of you and faces you;
-  - positions: Twerk Tease, Private Dance, Blow Job, Standing, Against the Wall, Cowgirl,
-    Missionary, Doggy, 69, Lap Dance, Reverse Cowgirl (Alt+N cycles);
-  - each position plays a real anim dictionary + clip when your build has that dictionary,
-    otherwise it plays a pair of stock scenario poses using hashes verified against the game's
-    `1.0.2.1` scenario registry — so a position is never dead air;
+  - the partner is parked on the same spot and heading as you; the paired clip's own root
+    keys place both actors;
+  - **36 positions** on real paired clips (Blow Job, Deepthroat, Wall Blow Job, Standing,
+    Against the Wall, Cowgirl, Reverse Cowgirl, Missionary, Hard Missionary, Doggy, Fast Doggy,
+    69, Spooning, Amazon, Eating Out, Face Sit, Lap Ride, Bent Over, Sofa Head, From Behind,
+    Lotus, POV sets, Chair and Bed variants...) plus the two stock tease positions (Twerk
+    Tease, Private Dance); Alt+N cycles;
+  - the clips are `.zcd` dictionaries built from VISF `.panim` packs and streamed by VISE
+    from `mods/stream/addon/`; if a dictionary is missing for any reason the position falls
+    back to a stock stand-wait scenario so it is never dead air;
   - a heat meter climbs while a scene runs (shown in the HUD); at 100 the scene finishes with a
     line and a sweat spike;
   - dirty talk shows as subtitles (toggleable).
@@ -73,20 +79,17 @@ Vodka Continued folder so that `packages\bang_mod` lands beside `vodka-continued
 <https://github.com/Coolsbiii/bang-mod-builds/releases/latest/download/Bang-Mod.zip>
 
 1. Close the game and the launcher.
-2. Copy the `packages/bang_mod` folder into your runner folder's `packages` directory, next to
-   `vodka-continued.exe` (the runner folder, not `native/`):
-
-   ```text
-   VODKA\packages\bang_mod\vise.mod.json
-   VODKA\packages\bang_mod\scripts\main.luau
-   VODKA\packages\bang_mod\scripts\lib\*.luau
-   ```
-
-   Or run the installer from PowerShell:
+2. Extract **everything** from `Bang-Mod.zip` into the runner folder (the one holding
+   `vodka-continued.exe`): `packages\bang_mod`, `anim\bang_mod@*.zcd` and `install.ps1`.
+   The `anim` files go to `mods\stream\addon\` — the installer does this for you:
 
    ```powershell
-   .\install.ps1 -Runner "F:\Games\VODKA"
+   .\install.ps1 -Runner "F:\Games\VODKA" -Force
    ```
+
+   It copies `packages\bang_mod` into `VODKA\packages\bang_mod` and every `anim\*.zcd` into
+   `VODKA\mods\stream\addon\`. Restart the game after adding new clip files; VISE's VFS scans
+   `mods\stream` at start.
 
 3. Start `vodka-continued-launcher.exe`, open **Mods**, confirm **Bang-Mod** is switched on,
    then **Play**.
@@ -117,34 +120,45 @@ Aim with the game's own targeting (mouse aim or lock-on) before pressing Alt+F /
 
 ## Adding your own animations
 
-Open `packages/bang_mod/scripts/lib/anim.luau`. Each entry in `Anim.POSITIONS` has two sides
-(`player`, `partner`), and each side has:
+Clip dictionaries are compiled from VISF `.panim` files with `tools/panim2vanim.py`
+(+ `tools/stream-anim/zcd_write.py` from VISE):
 
-- `scenario` — a 1.0.2.1 scenario hash (the stock fallback, always plays);
-- `dict` + `clip` — an anim dictionary and clip name. If that dictionary exists in your build,
-  VISE plays the clip instead of the scenario pose.
+```powershell
+python tools\panim2vanim.py --panim <packs>\<clip>.panim --slug <act> --out <runner>\mods\stream
+```
 
-Edit an entry or add a new one; save the file. VISE hot-reloads the package while the game runs.
-`speed` is `scene.speed` (used by the heat meter); `spacing` / `lateral` / `spacing_z` place the
-partner relative to the player (metres, in the player's frame).
+That writes `mods\stream\addon\bang_mod@<act>_0.zcd` (actor 0, the lead) and
+`bang_mod@<act>_1.zcd` (actor 1, the partner), each under the ClipStore size cap. Then add an
+entry to `Anim.POSITIONS` in `packages/bang_mod/scripts/lib/anim.luau`:
+
+```lua
+paired("<act>", 12.0) -- source slug, heat rate per second
+```
+
+or a stock-scenario position without `source` (see the two tease entries: `spacing` /
+`lateral` / `spacing_z` place the partner in front of the player in the player's frame).
+Save the file; VISE hot-reloads the package while the game runs.
 
 ## Files
 
 ```text
 packages/bang_mod/
-  vise.mod.json            VISE package manifest ("vise.mod.v1", version 1.4.0)
+  vise.mod.json            VISE package manifest ("vise.mod.v1", version 1.7.0)
   scripts/main.luau        entry: tick loop, hotkeys, menu hooks, cleanup
   scripts/lib/core.luau    safe native wrappers, placement math
   scripts/lib/config.luau  defaults, storage, presets, home
-  scripts/lib/body.luau    body studio + jiggle springs
+  scripts/lib/body.luau    body studio + jiggle springs (leaf jiggle bones only)
   scripts/lib/looks.luau   sweat and oil
   scripts/lib/anim.luau    positions and clip/scenario playback
   scripts/lib/scene.luau   scene director, heat, dirty talk
   scripts/lib/npc.luau     aimed-ped pickup and home spot
   scripts/lib/menu.luau    vise-menu page, overlay studio window, HUD
   tests/bang_mod.test.luau offline tests driven through VISE's fake game
+anim/                      compiled clip dictionaries (installed to mods/stream/addon)
+tools/panim2vanim.py       VISF .panim -> VISE .zcd clip dictionary converter
+tools/stream-anim/         VISE's zcd_write.py (clipStore RSC8 writer)
 .github/workflows/mod-tests.yml  CI: vise-mod-test + strict Luau validator
-install.ps1                copies the package into a runner folder
+install.ps1                copies the package and clip dictionaries into a runner folder
 ```
 
 ## Tests
@@ -163,13 +177,14 @@ against the 1.0.2.1 native catalog (the package is staged as a flat scripts fold
 - Built against the VISE Luau API (`vise.anim.pose`, `vise.anim.play`, `vise.subtitle`,
   `vise.storage`, `vise.input`, `vise.ui`, `vise.menu`) and the GTA VI `1.0.2.1` native catalog.
   It was written without a Windows machine to run it on: the first launch is the first test.
-- Bone names for the chest, glutes and nipples are probed per ped; if the GTA VI rig doesn't use
-  any of the candidate names, the body studio falls back to spine/pelvis scaling (logged as
-  `bones: bust=... ass=...`) and the body still changes shape, just less precisely.
-- The clip dictionaries in `anim.luau` (`bang_mod@...`) are placeholders for your own clips: the
-  stock title has no dedicated clip for every act, so unless you fill one in, positions play the
-  verified stock scenario poses. If `vise.anim.pose` is missing in your VISE build, the body
-  studio idles with a `bang_mod:` log line — update VISE from the link above.
+- The body studio scales only the skeleton's leaf jiggle bones (`SEC_L/R_Full_Breast`,
+  `BM_L/R_Breast`, `MH_L/R_Butt`, `BM_L/R_Butt`, `BM_pelvisRear`); scaling a spine or pelvis
+  would scale the whole limb chain under it (that was the "legs going sideways" bug in 1.6).
+  If a rig has none of those names the probe logs `bones: bust=0/0 ass=0/0` and leaves it alone.
+- Clip positions need `mods\stream\addon\bang_mod@*.zcd` (copy the `anim` folder with the
+  package) and one game restart after they are added, because VISE's VFS scans `mods\stream`
+  at start. Missing dictionaries fall back to a stock stand-wait scenario and the log line
+  `position <id>: stock / stock` says so.
 
 ## First-run checklist (on your PC)
 
@@ -194,6 +209,10 @@ against the 1.0.2.1 native catalog (the package is staged as a flat scripts fold
 
 ## Changelog
 
+- **1.7.0** — 36 real paired clip positions compiled from VISF `.panim` packs into VISE `.zcd`
+  dictionaries (`anim/`, installed to `mods/stream/addon`); body studio moved to the game's
+  real leaf jiggle bones so legs and spines no longer distort; scene director parks clip
+  actors on one origin and keeps them placed.
 - **1.6.0** — Summon (Alt+U) through VISE's tracked spawn with 10 catalog models (nudist,
   beach, dancer...).
 - **1.5.0** — a running scene raises sweat with the heat meter on both peds.
