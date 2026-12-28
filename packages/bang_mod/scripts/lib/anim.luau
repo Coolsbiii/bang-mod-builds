@@ -107,6 +107,26 @@ Anim.POSITIONS = {
         player = { scenario = 0xB8843E57, dict = "bang_mod@69@lead", clip = "loop" },
         partner = { scenario = 0x74A70E3A, dict = "bang_mod@69@follow", clip = "loop" },
     },
+    {
+        id = "lap_dance",
+        name = "Lap Dance",
+        heat = 12.0,
+        spacing = 0.45,
+        lateral = 0.0,
+        spacing_z = 0.0,
+        player = { scenario = 0xCE2530B4, dict = "bang_mod@lapdance@sit", clip = "loop" },
+        partner = { scenario = 0xCB4A4E11, dict = "bang_mod@lapdance@dance", clip = "loop" },
+    },
+    {
+        id = "reverse_cowgirl",
+        name = "Reverse Cowgirl",
+        heat = 13.0,
+        spacing = 0.15,
+        lateral = 0.0,
+        spacing_z = 0.0,
+        player = { scenario = 0xB8843E57, dict = "bang_mod@revcowgirl@under", clip = "loop" },
+        partner = { scenario = 0x74A70E3A, dict = "bang_mod@revcowgirl@on_top", clip = "loop" },
+    },
 }
 
 function Anim.count()

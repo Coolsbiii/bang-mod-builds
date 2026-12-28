@@ -24,7 +24,7 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
   you used:
   - the partner is placed in front of you and faces you;
   - positions: Twerk Tease, Private Dance, Blow Job, Standing, Against the Wall, Cowgirl,
-    Missionary, Doggy, 69 (Alt+N cycles);
+    Missionary, Doggy, 69, Lap Dance, Reverse Cowgirl (Alt+N cycles);
   - each position plays a real anim dictionary + clip when your build has that dictionary,
     otherwise it plays a pair of stock scenario poses using hashes verified against the game's
     `1.0.2.1` scenario registry — so a position is never dead air;
@@ -120,7 +120,7 @@ partner relative to the player (metres, in the player's frame).
 
 ```text
 packages/bang_mod/
-  vise.mod.json            VISE package manifest ("vise.mod.v1")
+  vise.mod.json            VISE package manifest ("vise.mod.v1", version 1.4.0)
   scripts/main.luau        entry: tick loop, hotkeys, menu hooks, cleanup
   scripts/lib/core.luau    safe native wrappers, placement math
   scripts/lib/config.luau  defaults, storage, presets, home
