@@ -32,6 +32,7 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
     line and a sweat spike;
   - dirty talk shows as subtitles (toggleable).
 - **Tease any NPC (Alt+T)** — aim at a ped and press Alt+T for the tease poses and lines.
+- **Solo dance (Alt+D)** — the twerk tease on the player ped alone.
 - **Home** — **Alt+H** saves where you are standing as home; **Alt+Y** takes the ped you aim at
   (or your last partner) back to that spot and starts a scene there.
 - **HUD** — a small panel top-right: phase, body state, sweat/oil, heat bar, current position.
@@ -92,7 +93,7 @@ can drive the mod through exports: `bang_mod.scene.start`, `bang_mod.scene.stop`
 | Alt+O | Oiled up on / off |
 | Alt+W | Sweaty on / off |
 | Alt+F | Start / stop a scene with the ped you aim at (or your last partner) |
-| Alt+T | Tease the ped you aim at |
+| Alt+T | Tease the ped you aim at (Alt+D: solo twerk dance) |
 | Alt+N | Next position |
 | Alt+E | Climax now (jump the heat meter to the finish) |
 | Alt+A | Auto-cycle positions on / off |
@@ -138,10 +139,12 @@ install.ps1                copies the package into a runner folder
 
 `packages/bang_mod/tests/bang_mod.test.luau` drives the real package entry through VISE's
 offline fake game (`vise-mod-test`): load, placement math, Alt+B body toggle, Alt+W sweat
-reaching `PED::SET_PED_SWEAT` then clearing, presets, Alt+F scene start against an aimed ped,
-Alt+N cycling the position, Alt+E finish, Alt+H/Alt+Y home, and scene stop. The workflow in
-`.github/workflows/mod-tests.yml` runs them with `letilav0/VISE/.github/actions/mod-test` and
-runs the strict Luau validator against the 1.0.2.1 native catalog.
+reaching `PED::SET_PED_SWEAT` then clearing, presets and their storage persistence, Alt+D dance,
+Alt+A auto-cycle, Alt+F scene start against an aimed ped, Alt+N cycling the position, Alt+E
+finish, Alt+H/Alt+Y home, and scene stop. The workflow in `.github/workflows/mod-tests.yml`
+runs them with `letilav0/VISE/.github/actions/mod-test` and runs the strict Luau validator
+against the 1.0.2.1 native catalog (the package is staged as a flat scripts folder with VISE's
+`menu_bridge` beside it, because the validator does not resolve `@/` package requires).
 
 ## Notes and limits
 

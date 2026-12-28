@@ -7,6 +7,7 @@ local Core = require("@/core")
 local Config = require("@/config")
 local Body = require("@/body")
 local Looks = require("@/looks")
+local Anim = require("@/anim")
 local Scene = require("@/scene")
 local Npc = require("@/npc")
 local Menu = require("@/menu")
@@ -29,6 +30,7 @@ local key_oil = bind("O", { alt = true })
 local key_sweat = bind("W", { alt = true })
 local key_scene = bind("F", { alt = true })
 local key_tease = bind("T", { alt = true })
+local key_dance = bind("D", { alt = true })
 local key_next = bind("N", { alt = true })
 local key_climax = bind("E", { alt = true })
 local key_home = bind("H", { alt = true })
@@ -90,6 +92,17 @@ local function do_tease(player)
         return
     end
     Scene.start(player, target, { tease = true })
+end
+
+local function do_dance(player)
+    local ok_h, h = Core.heading(player)
+    local mode = Anim.play_side(player, Anim.POSITIONS[1].player, if ok_h then h else 0.0, 1.0)
+    if mode == "none" then
+        toast("No dance available.")
+    else
+        Core.log("dance: " .. mode)
+        toast("Shake it.")
+    end
 end
 
 local function do_set_home(player)
@@ -214,6 +227,9 @@ end
 Menu.on.tease = function()
     do_tease(Core.player_ped())
 end
+Menu.on.dance = function()
+    do_dance(Core.player_ped())
+end
 Menu.on.next_pos = function()
     Scene.next(Core.player_ped())
 end
@@ -331,6 +347,9 @@ vise.on_tick(function(dt)
     end
     if key_tease() then
         do_tease(player)
+    end
+    if key_dance() then
+        do_dance(player)
     end
     if key_next() then
         if Scene.info().phase == "idle" then
