@@ -1,6 +1,8 @@
--- Bang-Mod summon: calls a ped over to the player through VISE's tracked spawn
--- (VISE::_CREATE_PED_TRACKED -> VISE::_CREATE_RESULT -> VISE::_CREATE_RELEASE,
--- the same pair scripts/lib/vise_helpers.luau wraps).
+-- Bang-Mod summon: calls a ped over to the player with VISE's own spawn
+-- builtins: VISE::_CREATE_PED queues the model, then VISE::_POOL_FIND_NEAREST
+-- looks at the spawn spot until the ped exists (the signatures are the ones
+-- sdk/include/vise_builtins.hpp uses: create_ped(u64, vec3, f32) -> i32 queued;
+-- find_nearest(kind, x, y, z, radius, exclude) -> 16-byte handle).
 --
 -- The models are real 1.0.2.1 ped catalog entries with their precomputed
 -- MurmurHash3-x64 model hashes, so the game is asked for an exact model name
@@ -23,17 +25,22 @@ Summon.MODELS = {
     { model = "s_f_y_ff_starlet_00", hash = "0x654F7D384F18F08B", label = "Starlet" },
 }
 
--- VISE::_CREATE_RESULT states (vise_helpers.luau TrackedSpawnState).
-local STATE_READY = 2
-local STATE_FAILED = 3
+-- VISE builtin kind for pools: ped = 0 (vise::pools::Kind in vise_builtins.hpp).
+local POOL_KIND_PED = 0
+local FIND_INTERVAL_S = 0.15
+local FIND_RADIUS_M = 1.5
 local SPAWN_TIMEOUT_S = 10.0
 local SPAWN_DISTANCE_M = 2.4
+local ZERO_HANDLE = string.rep("\0", 16)
 
 local state = {
     index = 0,
-    req = 0,
+    pending = false,
     elapsed = 0.0,
+    find_in = 0.0,
+    spot = nil, -- { x, y, z } of the queued spawn
     pending_label = nil,
+    player = nil,
     current = nil,
 }
 
@@ -60,20 +67,18 @@ function Summon.current()
 end
 
 function Summon.pending()
-    return state.req ~= 0
+    return state.pending
 end
 
 function Summon.clear()
-    if state.req ~= 0 then
-        Core.call("VISE::_CREATE_RELEASE", "u32->b", state.req)
-        state.req = 0
-    end
+    state.pending = false
+    state.spot = nil
+    state.pending_label = nil
     delete_ped(state.current)
     state.current = nil
-    state.pending_label = nil
 end
 
--- Starts a tracked spawn of the next model in the list, in front of the player.
+-- Queues the next model in the list in front of the player.
 -- Returns (true, label) or (false, reason).
 function Summon.summon(player)
     if player == nil then
@@ -98,48 +103,76 @@ function Summon.summon(player)
         hash = vise.mm3_64(entry.model)
     end
 
-    if state.req ~= 0 then
-        Core.call("VISE::_CREATE_RELEASE", "u32->b", state.req)
-        state.req = 0
-    end
     delete_ped(state.current)
     state.current = nil
 
     local tx, ty = Core.offset_in_front(px, py, ph, SPAWN_DISTANCE_M, 0.0)
-    local ok_c, req = Core.call("VISE::_CREATE_PED_TRACKED", "u64,v3,f32->u32", hash, tx, ty, pz, ph + math.pi)
-    if not ok_c or type(req) ~= "number" or req == 0 then
+    local ok_c, queued = Core.call("VISE::_CREATE_PED", "u64,v3,f32->i32", hash, tx, ty, pz, ph + math.pi)
+    if not ok_c or queued ~= 1 then
         return false, "spawn_refused"
     end
     state.index = idx
-    state.req = req
+    state.pending = true
     state.elapsed = 0.0
+    state.find_in = 0.0
+    state.spot = { x = tx, y = ty, z = pz }
     state.pending_label = entry.label
+    state.player = player
     return true, entry.label
 end
 
--- Polls the pending spawn once per tick. Returns (handle, label) on the tick
--- the ped arrives, otherwise nil. A spawn that fails or times out is released.
+-- Looks for the queued ped every FIND_INTERVAL_S seconds. Returns (handle,
+-- label) on the tick it appears, otherwise nil. Gives up after the timeout.
 function Summon.tick(dt)
-    if state.req == 0 then
+    if not state.pending then
         return nil
     end
     state.elapsed = state.elapsed + dt
-    local ok, got_state, handle = Core.call("VISE::_CREATE_RESULT", "u32->i32,h", state.req)
-    if not ok or type(got_state) ~= "number" then
+    if state.elapsed >= SPAWN_TIMEOUT_S then
+        state.pending = false
+        state.spot = nil
+        state.pending_label = nil
         return nil
     end
-    if got_state == STATE_READY and Core.valid_handle(handle) then
-        Core.call("VISE::_CREATE_RELEASE", "u32->b", state.req)
-        state.req = 0
+    state.find_in = state.find_in - dt
+    if state.find_in > 0.0 then
+        return nil
+    end
+    state.find_in = FIND_INTERVAL_S
+
+    local spot = state.spot
+    if spot == nil then
+        state.pending = false
+        return nil
+    end
+    local exclude = state.player
+    if exclude == nil then
+        exclude = ZERO_HANDLE
+    end
+    local ok, handle = Core.call(
+        "VISE::_POOL_FIND_NEAREST",
+        "i32,f32,f32,f32,f32,h->h",
+        POOL_KIND_PED,
+        spot.x,
+        spot.y,
+        spot.z,
+        FIND_RADIUS_M,
+        exclude
+    )
+    if not ok then
+        -- A VISE build without the pool builtin: stop asking, keep playing.
+        state.pending = false
+        state.spot = nil
+        state.pending_label = nil
+        return nil
+    end
+    if Core.valid_handle(handle) and handle ~= state.player and Core.exists(handle) then
+        state.pending = false
+        state.spot = nil
         state.current = handle
         local label = state.pending_label
         state.pending_label = nil
         return handle, label
-    end
-    if got_state == STATE_FAILED or state.elapsed >= SPAWN_TIMEOUT_S then
-        Core.call("VISE::_CREATE_RELEASE", "u32->b", state.req)
-        state.req = 0
-        state.pending_label = nil
     end
     return nil
 end

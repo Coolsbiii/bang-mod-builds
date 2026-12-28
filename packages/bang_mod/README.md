@@ -45,9 +45,10 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
 - **Auto-cycle (Alt+A)** — cycles positions on a timer (4–60 s, default 12) and opens a fresh
   round after a finish, hands-free.
 - **Summon (Alt+U)** — calls over the next model from the game's own 1.0.2.1 ped catalog
-  through VISE's tracked spawn: Nudist, Nudist Hippie, Nudist Swinger, Nudist Milf, Beach Babe,
+  through VISE's spawn builtin (`VISE::_CREATE_PED`) and finds them at the spot with
+  `VISE::_POOL_FIND_NEAREST`: Nudist, Nudist Hippie, Nudist Swinger, Nudist Milf, Beach Babe,
   Sugar Baby, Twerk Tourist, Bikini Car Wash, Dancer, Starlet (exact catalog names and model
-  hashes). They spawn in front of you and a scene starts the moment they arrive. The last one
+  hashes). They spawn in front of you and a scene starts the moment they appear. The last one
   is dismissed with the rest on reset / unload.
 - **Reset (Alt+R)** — stops the scene, clears every bone override and look, restores stock
   proportions.
