@@ -38,6 +38,12 @@ local key_climax = bind("E", { alt = true })
 local key_home = bind("H", { alt = true })
 local key_take = bind("Y", { alt = true })
 local key_reset = bind("R", { alt = true })
+local key_aimed = bind("X", { alt = true })
+local key_story = bind("K", { alt = true })
+
+-- Entry node of the next story chapter (the prologue file); a flow jump only
+-- works once the story controller is in free roam.
+local STORY_JUMP_NODE = 0xA03CE927
 local key_p1 = bind("1", { alt = true })
 local key_p2 = bind("2", { alt = true })
 local key_p3 = bind("3", { alt = true })
@@ -49,6 +55,7 @@ local looks_in = 0.0
 local looks_dirty = false
 local body_live = false
 local partner_live = nil
+local aimed_live = nil
 local warned_pose = false
 local pending_restore = false
 
@@ -60,6 +67,23 @@ local function toast(text)
     if vise.subtitle ~= nil and vise.subtitle.show ~= nil then
         pcall(vise.subtitle.show, text, 2800)
     end
+end
+
+local function do_story_jump()
+    if vise.story == nil or vise.story.run_flow == nil then
+        toast("Story flow unavailable.")
+        return false
+    end
+    local ok, queued, err = pcall(vise.story.run_flow, STORY_JUMP_NODE)
+    if ok and queued == true then
+        Core.log("story jump queued")
+        toast("Story jump queued.")
+        return true
+    end
+    local why = if ok then tostring(err) else "error"
+    Core.log("story jump refused: " .. why)
+    toast("Story jump: " .. why)
+    return false
 end
 
 local function apply_preset(name)
@@ -162,6 +186,10 @@ local function reset_all(player)
     Scene.stop(player)
     Summon.clear()
     Body.clear(player)
+    if aimed_live ~= nil then
+        Body.clear(aimed_live)
+        aimed_live = nil
+    end
     clear_looks(player)
     Config.reset_body()
     Config.set("looks.sweat", 0.00)
@@ -233,6 +261,9 @@ end
 Menu.on.set_partner_body = function(on)
     Config.set("body.partner", on)
 end
+Menu.on.set_aimed = function(on)
+    Config.set("body.aimed", on)
+end
 Menu.on.set_auto = function(on)
     Config.set("scene.auto", on)
 end
@@ -291,6 +322,9 @@ if vise.exports ~= nil and vise.exports.provide ~= nil then
     end)
     pcall(vise.exports.provide, "bang_mod.heat", function()
         return Scene.info().heat
+    end)
+    pcall(vise.exports.provide, "bang_mod.story_jump", function()
+        return do_story_jump()
     end)
 end
 
@@ -397,6 +431,13 @@ vise.on_tick(function(dt)
     if key_reset() then
         reset_all(player)
     end
+    if key_aimed() then
+        local on = Config.toggle("body.aimed")
+        toast("Aimed body studio " .. (if on then "ON - aim at her" else "OFF"))
+    end
+    if key_story() then
+        do_story_jump()
+    end
 
     -- Body studio on the player ped.
     local body_on = Config.get("body.enabled")
@@ -466,6 +507,25 @@ vise.on_tick(function(dt)
         partner_live = nil
     end
 
+    -- The same body studio on the ped you aim at (Lucia, any NPC, a summoned
+    -- guest): the last aimed ped keeps the studio until Alt+X goes off or reset.
+    local aimed_on = body_on and Config.get("body.aimed")
+    if aimed_on then
+        local a = Npc.aimed(player)
+        if a ~= nil and a ~= player and a ~= partner then
+            aimed_live = a
+        end
+        if aimed_live ~= nil and (aimed_live == player or aimed_live == partner or not Core.exists(aimed_live)) then
+            aimed_live = nil
+        end
+        if aimed_live ~= nil and Body.available() then
+            Body.apply(aimed_live, get, step, clock)
+        end
+    elseif aimed_live ~= nil then
+        Body.clear(aimed_live)
+        aimed_live = nil
+    end
+
     -- HUD snapshot (read from the render callback, never written there).
     local hud = Menu.hud
     hud.phase = info.phase
@@ -489,6 +549,10 @@ vise.on_unload(function(reason)
     Scene.stop(player)
     Summon.clear()
     Body.clear(player)
+    if aimed_live ~= nil then
+        Body.clear(aimed_live)
+        aimed_live = nil
+    end
     if target ~= nil then
         Body.clear(target)
     end

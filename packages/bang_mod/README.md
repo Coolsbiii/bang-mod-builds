@@ -26,11 +26,9 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
   you used:
   - the partner is parked on the same spot and heading as you; the paired clip's own root
     keys place both actors;
-  - **36 positions** on real paired clips (Blow Job, Deepthroat, Wall Blow Job, Standing,
-    Against the Wall, Cowgirl, Reverse Cowgirl, Missionary, Hard Missionary, Doggy, Fast Doggy,
-    69, Spooning, Amazon, Eating Out, Face Sit, Lap Ride, Bent Over, Sofa Head, From Behind,
-    Lotus, POV sets, Chair and Bed variants...) plus the two stock tease positions (Twerk
-    Tease, Private Dance); Alt+N cycles;
+  - the entire converted pack catalog (25 VISF packs, 196 positions — every clip the packs
+    ship, see `scripts/lib/catalog.luau`) plus the two stock tease positions (Twerk Tease,
+    Private Dance); Alt+N cycles, auto-cycle walks them on a timer;
   - the clips are `.zcd` dictionaries built from VISF `.panim` packs and streamed by VISE
     from `mods/stream/addon/`; if a dictionary is missing for any reason the position falls
     back to a stock stand-wait scenario so it is never dead air;
@@ -48,6 +46,9 @@ Nothing edits a game file. Every effect goes through VISE's Lua API and the game
 - **Climax now (Alt+E)** — jumps the heat meter to the finish.
 - **Partner body studio** — the same body studio is applied to the ped you are in a scene with
   (toggleable), so both peds bounce.
+- **Aimed body studio (Alt+X)** — the same sliders and presets applied to the ped you aim at
+  (Lucia, a story character, any NPC, a summoned guest). The last aimed ped keeps the studio
+  and its jiggle until Alt+X goes off or Alt+R resets.
 - **Auto-cycle (Alt+A)** — cycles positions on a timer (4–60 s, default 12) and opens a fresh
   round after a finish, hands-free.
 - **Summon (Alt+U)** — calls over the next model from the game's own 1.0.2.1 ped catalog
@@ -109,7 +110,9 @@ Vodka Continued folder so that `packages\bang_mod` lands beside `vodka-continued
 | Alt+F | Start / stop a scene with the ped you aim at (or your last partner) |
 | Alt+T | Tease the ped you aim at (Alt+D: solo twerk dance) |
 | Alt+U | Summon someone (next catalog model) and start a scene |
-| Alt+N | Next position |
+| Alt+N | Next position (198 of them) |
+| Alt+X | Body studio on the ped you aim at (Lucia, anyone) on / off |
+| Alt+K | Jump to the next chapter's story flow node (needs free roam) |
 | Alt+E | Climax now (jump the heat meter to the finish) |
 | Alt+A | Auto-cycle positions on / off |
 | Alt+H | Set home here |
@@ -209,6 +212,10 @@ against the 1.0.2.1 native catalog (the package is staged as a flat scripts fold
 
 ## Changelog
 
+- **2.0.0** — every clip in the 25 VISF packs compiled (196 positions across 25 packs, 392
+  `.zcd` dictionaries, `scripts/lib/catalog.luau` names + heat per position); aimed body
+  studio (Alt+X) for Lucia/any NPC; menu toggle + slider window entry for it; converter keeps
+  going when a pack ends a few bytes short.
 - **1.7.0** — 36 real paired clip positions compiled from VISF `.panim` packs into VISE `.zcd`
   dictionaries (`anim/`, installed to `mods/stream/addon`); body studio moved to the game's
   real leaf jiggle bones so legs and spines no longer distort; scene director parks clip

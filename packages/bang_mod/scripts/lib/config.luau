@@ -16,6 +16,7 @@ local DEFAULTS = {
     ["body.jiggle_speed"] = 1.00,
     ["body.breathing"] = true,
     ["body.partner"] = true,
+    ["body.aimed"] = false,
     ["looks.sweat"] = 0.00,
     ["looks.oil"] = 0.00,
     ["scene.speed"] = 1.00,

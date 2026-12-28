@@ -53,18 +53,23 @@ def parse_panim(path):
         tid, flags = struct.unpack_from("<II", data, p)
         p += 8
         rec = {"id": tid, "rot": None, "pos": None}
-        if flags & 1:
-            rec["rot"] = [
-                struct.unpack_from("<4f", data, p + i * 16) for i in range(frames)
-            ]
-            p += frames * 16
-        if flags & 2:
-            rec["pos"] = [
-                struct.unpack_from("<3f", data, p + i * 12) for i in range(frames)
-            ]
-            p += frames * 12
-        if flags & 4:
-            p += frames * 12
+        try:
+            if flags & 1:
+                rec["rot"] = [
+                    struct.unpack_from("<4f", data, p + i * 16) for i in range(frames)
+                ]
+                p += frames * 16
+            if flags & 2:
+                rec["pos"] = [
+                    struct.unpack_from("<3f", data, p + i * 12) for i in range(frames)
+                ]
+                p += frames * 12
+            if flags & 4:
+                p += frames * 12
+        except struct.error:
+            # A few shipped packs end a few bytes short on their last track;
+            # keep every track that parsed and drop the clipped tail.
+            break
         if tid != 0 and (rec["rot"] is not None or rec["pos"] is not None):
             tracks.append(rec)
     if p != len(data):
