@@ -71,3 +71,52 @@ jobs:
         run: |
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Bang-Mod latest" --notes "Latest Bang-Mod package for Vodka Continued. Download Bang-Mod.zip, extract it into your Vodka Continued runner folder (so packages/bang_mod sits beside vodka-continued.exe), then switch it on under Mods."
           gh release upload latest Bang-Mod.zip --clobber
+
+  pc-link:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse check
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null; $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'pc.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_ }; throw "pc.ps1 has $($errors.Count) parse error(s)" }
+          Write-Host 'pc.ps1 parses clean'
+      - name: Self-test the JSON-RPC tools
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File .\pc.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { throw "self-test exited $LASTEXITCODE" }
+      - name: Smoke-test over HTTP (initialize, tools/list, shell)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $srv = Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PWD 'pc.ps1'),'-NoTunnel','-Port','18123','-Token','testtoken') -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            $r = $null
+            for ($i = 0; $i -lt 40 -and -not $ready; $i++) {
+              Start-Sleep -Milliseconds 500
+              try {
+                $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:18123/mcp/testtoken' -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' -TimeoutSec 5
+                $ready = $true
+              } catch { }
+            }
+            if (-not $ready) { throw 'pc.ps1 did not answer on 127.0.0.1:18123' }
+            $init = $r.Content | ConvertFrom-Json
+            if ($init.result.serverInfo.name -ne 'pc-link') { throw "initialize: $($r.Content)" }
+            $list = (Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:18123/mcp/testtoken' -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":2,"method":"tools/list"}').Content | ConvertFrom-Json
+            if (-not (@($list.result.tools.name) -contains 'shell')) { throw 'tools/list has no shell' }
+            $call = (Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:18123/mcp/testtoken' -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"shell","arguments":{"command":"Write-Output pc-link-ok"}}}').Content | ConvertFrom-Json
+            $text = [string]$call.result.content[0].text
+            if ($text -notmatch 'pc-link-ok') { throw "shell tool: $text" }
+            Write-Host 'pc.ps1 HTTP smoke: initialize + tools/list + shell OK'
+          } finally {
+            if ($srv -and -not $srv.HasExited) { try { $srv.Kill() } catch { } }
+          }
