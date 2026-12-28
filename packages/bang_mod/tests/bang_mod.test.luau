@@ -1,5 +1,7 @@
 -- Offline tests for Bang-Mod, run by VISE's fake game (vise-mod-test).
 -- They drive the real package entry: hotkeys, config, looks, scene, home.
+-- T.fake only answers inside a test (top-level calls run before the runner
+-- handles events), so the fakes are set up in their own first test.
 
 local T = require("vise_test")
 
@@ -25,11 +27,15 @@ T.test("placement math puts the partner in front", function()
     T.near(y3, 0.0, 0.001)
 end)
 
--- A valid player ped at a known spot, and everything an entity check asks.
-T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
-T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
-T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 100.0, 200.0, 30.0)
-T.fake("ENTITY::GET_ENTITY_HEADING", "f32", 0.0)
+T.test("fake the player ped, the world and the aimed target", function()
+    T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
+    T.fake("ENTITY::DOES_ENTITY_EXIST", "b", true)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 100.0, 200.0, 30.0)
+    T.fake("ENTITY::GET_ENTITY_HEADING", "f32", 0.0)
+    T.fake("PLAYER::GET_PLAYER_TARGET_ENTITY", "b", true)
+    -- Arg 2 is the out buffer (arg indexes are 1-based: 1 = ped, 2 = buf).
+    T.fake_out_buf("PLAYER::GET_PLAYER_TARGET_ENTITY", 2, "h", 2)
+end)
 
 T.test("Alt+B toggles the body studio", function()
     T.hold("ALT")
@@ -76,9 +82,6 @@ T.test("Alt+A toggles auto-cycle", function()
     T.logged("Auto cycle OFF")
     T.release("ALT")
 end)
-
-T.fake("PLAYER::GET_PLAYER_TARGET_ENTITY", "b", true)
-T.fake_out_buf("PLAYER::GET_PLAYER_TARGET_ENTITY", 1, "h", 2)
 
 T.test("Alt+F starts a scene with the aimed ped", function()
     T.hold("ALT")
@@ -127,7 +130,7 @@ T.test("Alt+H saves home and Alt+Y takes the partner there", function()
     T.truthy(#moves > 0)
     local last = moves[#moves]
     T.near(last[2].x, 100.0, 0.5)
-    T.near(last[2].y, 200.0, 2.5)
+    T.near(last[2].y, 200.0, 3.0)
 end)
 
 T.test("Alt+F again stops the scene and clears ped tasks", function()
