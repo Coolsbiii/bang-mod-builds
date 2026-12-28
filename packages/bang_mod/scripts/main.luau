@@ -386,27 +386,36 @@ vise.on_tick(function(dt)
         body_live = false
     end
 
+    -- Scene director first: its heat feeds the sweat look below.
+    Scene.tick(player, step, get)
+    local info = Scene.info()
+    local scene_on = info.phase ~= "idle"
+    local heat = info.heat / 100.0
+
     -- Looks: re-applied twice a second because the game decays sweat and
-    -- wetness on its own; cleared once when both sliders hit zero.
+    -- wetness on its own; cleared once when both sliders hit zero. A running
+    -- scene raises sweat with the heat meter, on both peds.
     looks_in = looks_in - step
     if looks_in <= 0.0 then
         looks_in = 0.5
         local sweat = Config.get("looks.sweat")
+        if scene_on and heat * 0.85 > sweat then
+            sweat = heat * 0.85
+        end
         local oil = Config.get("looks.oil")
         if sweat > 0.005 or oil > 0.005 then
             Looks.apply(player, sweat, oil)
             looks_dirty = true
+            if scene_on and info.target ~= nil then
+                Looks.apply(info.target, sweat * 0.9, oil)
+            end
         elseif looks_dirty then
             clear_looks(player)
             looks_dirty = false
         end
     end
 
-    -- Scene director.
-    Scene.tick(player, step, get)
-
     -- The same body studio on the partner while a scene runs.
-    local info = Scene.info()
     local partner = if body_on and Config.get("body.partner") and info.phase ~= "idle" then info.target else nil
     if partner ~= nil and Body.available() then
         Body.apply(partner, get, step, clock)

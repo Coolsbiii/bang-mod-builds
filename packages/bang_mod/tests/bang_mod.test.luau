@@ -152,6 +152,14 @@ T.test("Alt+E jumps the heat meter to the finish", function()
     T.wait(300)
     T.release("ALT")
     T.logged("scene finish")
+    -- The finish drives full sweat on the player.
+    local hot = false
+    for _, c in ipairs(T.calls("PED::SET_PED_SWEAT", "h,f32")) do
+        if c[2] >= 0.99 then
+            hot = true
+        end
+    end
+    T.truthy(hot, "expected a full-sweat PED::SET_PED_SWEAT call at the finish")
 end)
 
 T.test("Alt+H saves home and Alt+Y takes the partner there", function()

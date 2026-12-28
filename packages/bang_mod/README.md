@@ -159,6 +159,17 @@ against the 1.0.2.1 native catalog (the package is staged as a flat scripts fold
   verified stock scenario poses. If `vise.anim.pose` is missing in your VISE build, the body
   studio idles with a `bang_mod:` log line — update VISE from the link above.
 
+## Changelog
+
+- **1.5.0** — a running scene raises sweat with the heat meter on both peds.
+- **1.4.0** — Lap Dance and Reverse Cowgirl positions; 11 positions total.
+- **1.3.0** — solo dance (Alt+D); tests cover storage persistence.
+- **1.2.0** — partner body studio and per-ped body state; auto-cycle (Alt+A).
+- **1.1.0** — overlay Studio window with sliders; Alt+4/5 presets; Alt+E climax;
+  exports; offline tests and CI.
+- **1.0.0** — first release: body studio, jiggle springs, looks, scenes, NPC
+  pickup, home, menu page, HUD, hotkeys.
+
 ## License
 
 MIT. See `LICENSE`.
