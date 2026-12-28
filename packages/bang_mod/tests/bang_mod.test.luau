@@ -33,19 +33,34 @@ T.test("fake the player ped, the world and the aimed target", function()
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 100.0, 200.0, 30.0)
     T.fake("ENTITY::GET_ENTITY_HEADING", "f32", 0.0)
     T.fake("PLAYER::GET_PLAYER_TARGET_ENTITY", "b", true)
-    -- Arg 2 is the out buffer (arg indexes are 1-based: 1 = ped, 2 = buf).
-    T.fake_out_buf("PLAYER::GET_PLAYER_TARGET_ENTITY", 2, "h", 2)
+    -- The out buffer sits at 1-based cell 3: a 16-byte handle takes two cells
+    -- (lo, hi), so the buffer pointer is the third. Out-buffer kinds have no
+    -- "h": write the handle as raw bytes (lo = 2, hi = 0), T.handle's layout.
+    T.fake_out_buf(
+        "PLAYER::GET_PLAYER_TARGET_ENTITY",
+        3,
+        "bytes",
+        2, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 0
+    )
 end)
 
 T.test("Alt+B toggles the body studio", function()
     T.hold("ALT")
     T.press("B")
-    T.wait(120)
-    T.logged("Body studio OFF")
-    T.press("B")
-    T.wait(120)
-    T.logged("Body studio ON")
+    T.wait(600)
     T.release("ALT")
+    local off = T.storage_read("bang_mod")
+    T.equal(off["body.enabled"], false)
+
+    T.hold("ALT")
+    T.press("B")
+    T.wait(600)
+    T.release("ALT")
+    local on = T.storage_read("bang_mod")
+    T.equal(on["body.enabled"], true)
 end)
 
 T.test("Alt+W turns sweat on and reaches PED::SET_PED_SWEAT", function()
@@ -73,10 +88,26 @@ T.test("Alt+2 applies the bolt-on preset", function()
 end)
 
 T.test("preset values persist through vise.storage", function()
-    T.wait(400)
+    T.wait(600)
     local data = T.storage_read("bang_mod")
     T.near(data["body.bust"], 1.35, 0.01)
     T.equal(data["body.fake"], true)
+end)
+
+T.test("Alt+A toggles auto-cycle", function()
+    T.hold("ALT")
+    T.press("A")
+    T.wait(600)
+    T.release("ALT")
+    local on = T.storage_read("bang_mod")
+    T.equal(on["scene.auto"], true)
+
+    T.hold("ALT")
+    T.press("A")
+    T.wait(600)
+    T.release("ALT")
+    local off = T.storage_read("bang_mod")
+    T.equal(off["scene.auto"], false)
 end)
 
 T.test("Alt+D plays the solo twerk dance", function()
@@ -85,17 +116,6 @@ T.test("Alt+D plays the solo twerk dance", function()
     T.wait(150)
     T.release("ALT")
     T.logged("dance: stock")
-end)
-
-T.test("Alt+A toggles auto-cycle", function()
-    T.hold("ALT")
-    T.press("A")
-    T.wait(120)
-    T.logged("Auto cycle ON")
-    T.press("A")
-    T.wait(120)
-    T.logged("Auto cycle OFF")
-    T.release("ALT")
 end)
 
 T.test("Alt+F starts a scene with the aimed ped", function()
