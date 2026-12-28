@@ -552,6 +552,14 @@ function Start-CloudflaredTunnel([int]$localPort, [int]$waitSec, [string]$cfExe)
   return $null
 }
 
+# Set-Clipboard loads Windows Forms and can block in a service session (CI);
+# a real desktop has a Console session name, so only then is it called.
+function Set-ClipboardSafe([string]$text) {
+  try {
+    if ($env:SESSIONNAME -and $env:SESSIONNAME -notlike 'Services*') { Set-Clipboard -Value $text }
+  } catch { }
+}
+
 # --- main -------------------------------------------------------------------
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 if (-not $Token) { $Token = New-Token }
@@ -613,7 +621,7 @@ Write-Host "  $mcpUrl"
 Write-Host "(also on the clipboard and in $urlFile; the chat reads the topic '$Topic' by itself)"
 Write-Host "Tools: $((($script:Tools | ForEach-Object { $_.name }) -join ', '))"
 Write-Host 'Keep this window open. Ctrl+C stops the server and the tunnel.'
-try { Set-Clipboard -Value $mcpUrl } catch { }
+Set-ClipboardSafe $mcpUrl
 
 try {
   while ($true) {

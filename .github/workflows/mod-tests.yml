@@ -97,18 +97,28 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $srv = Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PWD 'pc.ps1'),'-NoTunnel','-Port','18123','-Token','testtoken') -PassThru -WindowStyle Hidden
+          $srvLog = Join-Path $env:TEMP 'pc-link-srv.log'
+          $srvErr = Join-Path $env:TEMP 'pc-link-srv.err'
+          $srv = Start-Process powershell -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PWD 'pc.ps1'),'-NoTunnel','-Port','18123','-Token','testtoken') -PassThru -WindowStyle Hidden -RedirectStandardOutput $srvLog -RedirectStandardError $srvErr
           try {
             $ready = $false
             $r = $null
+            $lastErr = ''
             for ($i = 0; $i -lt 40 -and -not $ready; $i++) {
               Start-Sleep -Milliseconds 500
               try {
                 $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:18123/mcp/testtoken' -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' -TimeoutSec 5
                 $ready = $true
-              } catch { }
+              } catch { $lastErr = $_.Exception.Message }
             }
-            if (-not $ready) { throw 'pc.ps1 did not answer on 127.0.0.1:18123' }
+            if (-not $ready) {
+              Write-Host "last request error: $lastErr"
+              Write-Host '--- server stdout ---'
+              Get-Content -LiteralPath $srvLog -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+              Write-Host '--- server stderr ---'
+              Get-Content -LiteralPath $srvErr -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
+              throw 'pc.ps1 did not answer on 127.0.0.1:18123'
+            }
             $init = $r.Content | ConvertFrom-Json
             if ($init.result.serverInfo.name -ne 'pc-link') { throw "initialize: $($r.Content)" }
             $list = (Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:18123/mcp/testtoken' -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":2,"method":"tools/list"}').Content | ConvertFrom-Json
