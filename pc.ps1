@@ -31,7 +31,7 @@ $MaxOut = 60000                    # chars of stdout kept per shell call
 $MaxErr = 20000                    # chars of stderr kept per shell call
 $ShotMaxWidth = 1440               # screenshot scaled down to at most this wide
 $ListMax = 800                     # directory entries returned
-$Version = '2.2.0'
+$Version = '2.2.1'
 
 # --- json -------------------------------------------------------------------
 Add-Type -AssemblyName System.Web.Extensions
@@ -79,7 +79,10 @@ while ($true) {
   if ($line.Length -eq 0) { continue }
   $res = $null
   try {
-    $req = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line)) | ConvertFrom-Json
+    # Strip anything that is not base64: the parent's stdin writer emits a BOM
+    # when its console codepage is UTF-8 (the GitHub Windows runner does).
+    $clean = $line -replace '[^A-Za-z0-9+/=]', ''
+    $req = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($clean)) | ConvertFrom-Json
     $cmd = [string]$req.cmd
     $cwd = [string]$req.cwd
     $ms = [int]$req.timeout * 1000
@@ -154,8 +157,11 @@ function Invoke-Ps([string]$cmd, [int]$timeout, [string]$cwd) {
     $p = Get-ShellWorker
     if (-not $p) { return @{ Code = 1; Out = ''; Err = 'could not start the shell worker' } }
     try {
-      $p.StandardInput.WriteLine($line)
-      $p.StandardInput.Flush()
+      # Raw ASCII bytes: a StreamWriter would emit a BOM when the console
+      # codepage is UTF-8, which breaks the base64 line.
+      $bytes = [Text.Encoding]::ASCII.GetBytes($line + "`n")
+      $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+      $p.StandardInput.BaseStream.Flush()
       $task = $p.StandardOutput.ReadLineAsync()
       # The worker enforces the command timeout itself; this wait is the backstop.
       if (-not $task.Wait(($timeout + 5) * 1000)) {
